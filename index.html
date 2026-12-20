@@ -163,8 +163,17 @@ body.ui-hidden #interfaceToggle{top:8px;right:8px}
  #headerStatus{display:none}
 }
 
+
+/* Einklappbare obere Navigationsleiste */
+#headerFold{flex:0 0 24px;width:24px;height:24px;padding:0;display:grid;place-items:center;background:#101a13;border:1px solid #426b49;color:#8ee0a1;font-size:13px;z-index:5}
+header{transition:height .22s ease,min-height .22s ease;overflow:hidden}
+body.header-collapsed header{height:11px!important;min-height:11px!important;padding:0!important;border:0!important;box-shadow:none!important;background:#102016!important;justify-content:center;gap:0}
+body.header-collapsed header:after{height:3px;background:linear-gradient(90deg,transparent,#54b96e 12%,#8be69d 50%,#54b96e 88%,transparent);opacity:1}
+body.header-collapsed header>*:not(#headerFold){display:none!important}
+body.header-collapsed #headerFold{position:absolute;top:0;left:50%;transform:translateX(-50%);width:54px;height:11px;border:0;border-radius:0 0 7px 7px;background:#1d542d;color:#d4ffdc;font-size:9px;line-height:9px}
+body.header-collapsed #layout{height:calc(100dvh - 11px)!important}
 </style></head><body>
-<header><div class="brand"><h1>⌬ KRAFTWERK SANDBOX</h1><span class="muted">ANLAGENLEITSTAND · SANDBOX 01</span></div><nav id="topNav"><button class="active" data-screen="overview">Übersicht</button><button data-screen="build">Bauen</button><button data-screen="research">Forschung</button><button data-screen="systems">Systeme</button><button data-screen="staff">Personal</button><button data-screen="map">Weltkarte</button></nav><div id="speedControl" aria-label="Spielgeschwindigkeit"><button type="button" data-speed="1" class="active">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="2.5">2,5×</button><button type="button" data-speed="5">5×</button></div><div id="headerStatus"><i></i> ONLINE</div><div class="headActions"><button id="save">SPEICHERN</button><button id="reset">NEU</button></div></header>
+<header><button id="headerFold" type="button" aria-label="Obere Leiste einklappen oder ausklappen" title="Obere Leiste einklappen">⌃</button><div class="brand"><h1>⌬ KRAFTWERK SANDBOX</h1><span class="muted">ANLAGENLEITSTAND · SANDBOX 01</span></div><nav id="topNav"><button class="active" data-screen="overview">Übersicht</button><button data-screen="build">Bauen</button><button data-screen="research">Forschung</button><button data-screen="systems">Systeme</button><button data-screen="staff">Personal</button><button data-screen="map">Weltkarte</button></nav><div id="speedControl" aria-label="Spielgeschwindigkeit"><button type="button" data-speed="1" class="active">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="2.5">2,5×</button><button type="button" data-speed="5">5×</button></div><div id="headerStatus"><i></i> ONLINE</div><div class="headActions"><button id="save">SPEICHERN</button><button id="reset">NEU</button></div></header>
 <button id="interfaceToggle" aria-label="Interface einblenden oder ausblenden" title="Interface ein-/ausblenden">☰</button><div id="layout"><aside>
 
 
@@ -552,6 +561,9 @@ document.querySelector('#save').onclick=saveGame;document.getElementById('tOff')
 document.querySelector('#reset').onclick=()=>{recordHistory();placed.forEach(o=>buildings.remove(o));placed=[];selected=null;updateUI();toast('Gebäude entfernt')};
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 generate('STAR-01');try{const saved=localStorage.getItem('plant3dSave');if(saved){const data=JSON.parse(saved);if(data&&Array.isArray(data.objects))restoreState(data)}}catch(e){console.warn('Gespeicherter Spielstand konnte nicht automatisch geladen werden',e)}refreshHistory();document.querySelectorAll('#speedControl [data-speed]').forEach(b=>b.addEventListener('click',()=>{gameSpeed=Number(b.dataset.speed)||1;document.querySelectorAll('#speedControl [data-speed]').forEach(x=>x.classList.toggle('active',x===b));toast('Spielgeschwindigkeit: '+String(gameSpeed).replace('.',',')+'×')}));let lastFrame=0;function animate(now){requestAnimationFrame(animate);const realDt=Math.min(.05,(now-lastFrame)/1000||0);lastFrame=now;const dt=realDt*gameSpeed;flowTexture.offset.x-=dt*.22;updateFish(dt);simulateWater(dt,realDt);controls.update();skyDome.position.copy(camera.position);renderer.render(scene,camera)}animate(0);
+
+/* Header ein-/ausklappen */
+(()=>{const b=document.getElementById('headerFold');if(!b)return;b.addEventListener('click',()=>{const folded=document.body.classList.toggle('header-collapsed');b.textContent=folded?'⌄':'⌃';b.title=folded?'Obere Leiste ausklappen':'Obere Leiste einklappen';b.setAttribute('aria-label',b.title)});})();
 
 /* UI visibility and swipe gestures */
 (()=>{
