@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111a1d"><title>Kraftwerk Sandbox – Probeversion</title>
+<style>
+:root{--bg:#101719;--panel:#192326;--panel2:#202d30;--line:#354448;--text:#e6eeee;--muted:#9aabad;--green:#80c49b;--amber:#e3b76d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial;overflow:hidden}
+header{height:54px;background:#151f22;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 14px;gap:8px}
+h1{font-size:16px;margin:0;font-weight:650}small,.muted{color:var(--muted)}button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit}
+button:active{transform:scale(.97)}button.active{border-color:var(--green);background:#294238;color:#c9f1d7}
+#layout{display:grid;grid-template-columns:220px 1fr;height:calc(100dvh - 54px)}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:12px;overflow:auto}
+main{position:relative;min-width:0;min-height:0}#world{width:100%;height:100%;display:block;touch-action:none;background:#242a27}
+.section{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:14px 0 7px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tools button{min-height:48px;text-align:left;font-size:12px}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.row button{flex:1}
+#status{position:absolute;top:10px;left:10px;background:#101719dd;border:1px solid var(--line);border-radius:10px;padding:9px 12px;pointer-events:none}
+#help{position:absolute;bottom:10px;left:10px;right:10px;background:#101719d9;border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:#c2cece;font-size:12px;pointer-events:none}
+#toast{position:absolute;top:65px;left:50%;transform:translateX(-50%);background:#30483b;border:1px solid #6c9c7d;padding:9px 13px;border-radius:9px;display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}input[type=range]{width:100%;accent-color:var(--green)}
+.stat{display:flex;justify-content:space-between;margin:7px 0;color:var(--muted)}.stat b{color:var(--text)}
+@media(max-width:700px){#layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:7px 9px;max-height:174px;overflow:auto}.section{margin:5px 0}.tools{grid-template-columns:repeat(4,minmax(75px,1fr));gap:5px}.tools button{padding:7px 5px;min-height:42px;font-size:11px}.hide-mobile{display:none}header{height:48px}#layout{height:calc(100dvh - 48px)}#help{font-size:11px}}
+</style></head>
+<body>
+<header><div><h1>⚙ Kraftwerk Sandbox</h1><small>Probeversion · Kreativmodus</small></div><div class="row"><button id="save">Speichern</button><button id="reset">Neu starten</button></div></header>
+<div id="layout">
+<aside>
+<div class="section">Bauwerk auswählen</div>
+<div class="tools" id="buildTools">
+<button data-kind="reactor">☢️<br>Reaktorgebäude</button><button data-kind="turbine">⚙️<br>Turbinenhalle</button>
+<button data-kind="control">▦<br>Leitwarte</button><button data-kind="cooling">♧<br>Kühlturm</button>
+<button data-kind="warehouse">▤<br>Lagerhalle</button><button data-kind="workshop">🔧<br>Werkstatt</button>
+<button data-kind="pipe">━<br>Rohrleitung</button><button data-kind="sensor">⌁<br>Messstation</button>
+</div>
+<div class="section">Werkzeuge</div><div class="row"><button id="select" class="active">Auswählen</button><button id="delete">Entfernen</button></div>
+<div class="section">Welt</div><select id="worldType" style="width:100%"><option>Industriegelände</option><option>Naturlandschaft</option><option>Leere Baufläche</option></select>
+<div class="section">Ausgewähltes Objekt</div><div class="panel" id="details"><span class="muted">Tippe auf ein Gebäude, um es auszuwählen.</span></div>
+<div class="section">Anlagenstatus (fiktiv)</div><div class="panel">
+<div class="stat"><span>Gesamtleistung</span><b id="power">0 MW</b></div><div class="stat"><span>Wärmeindex</span><b id="heat">0 %</b></div><div class="stat"><span>Kühlkreislauf</span><b id="cool">0 %</b></div><div class="stat"><span>Anlagenstatus</span><b id="state">Bereit</b></div>
+</div>
+<p class="muted hide-mobile" style="font-size:11px;line-height:1.5">Dies ist eine kreative Spielsimulation mit erfundenen Kennzahlen – kein technisches Anlagenmodell.</p>
+</aside>
+<main><canvas id="world"></canvas><div id="status">Welteditor · <span id="count">0</span> Objekte</div><div id="toast"></div><div id="help">Gebäude links auswählen und auf die Karte tippen. Ziehe Gebäude zum Verschieben. Mit zwei Fingern zoomen · Leere Fläche ziehen zum Bewegen.</div></main>
+</div>
+<script>
+(()=>{const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');let W=0,H=0,scale=1,ox=0,oy=0,objects=[],selected=null,tool='select',drag=null,pointers=new Map(),lastPinch=0;
+const defs={reactor:{name:'Reaktorgebäude',color:'#758783',w:112,h:86,icon:'R'},turbine:{name:'Turbinenhalle',color:'#9b8565',w:142,h:74,icon:'T'},control:{name:'Leitwarte',color:'#68869a',w:86,h:65,icon:'L'},cooling:{name:'Kühlturm',color:'#9b9b8b',w:76,h:90,icon:'K'},warehouse:{name:'Lagerhalle',color:'#777c72',w:105,h:68,icon:'S'},workshop:{name:'Werkstatt',color:'#9b765b',w:92,h:62,icon:'W'},pipe:{name:'Rohrleitung',color:'#9baf9c',w:90,h:14,icon:'━'},sensor:{name:'Messstation',color:'#d2b56c',w:28,h:28,icon:'M'}};
+function resize(){const r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);draw()}new ResizeObserver(resize).observe(canvas);
+function world(x,y){return{x:(x-ox)/scale,y:(y-oy)/scale}}function screen(x,y){return{x:x*scale+ox,y:y*scale+oy}}
+function grid(){ctx.fillStyle='#252d29';ctx.fillRect(0,0,W,H);let step=40*scale;if(step<9)return;let sx=((ox%step)+step)%step,sy=((oy%step)+step)%step;ctx.strokeStyle='#39423c';ctx.lineWidth=1;ctx.beginPath();for(let x=sx;x<W;x+=step){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=sy;y<H;y+=step){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
+ctx.fillStyle='#303b34';for(let i=0;i<13;i++){let x=((i*173+ox*.12)%(W+120)+W+120)%(W+120),y=((i*97+oy*.12)%(H+80)+H+80)%(H+80);ctx.beginPath();ctx.ellipse(x,y,10,4,.4,0,Math.PI*2);ctx.fill()}}
+function draw(){if(!W)return;grid();objects.forEach(o=>{let p=screen(o.x,o.y),d=defs[o.kind],w=d.w*scale,h=d.h*scale;ctx.save();ctx.translate(p.x,p.y);if(o.kind==='pipe'){ctx.strokeStyle='#c2b99c';ctx.lineWidth=Math.max(4,8*scale);ctx.beginPath();ctx.moveTo(-w/2,0);ctx.lineTo(w/2,0);ctx.stroke();ctx.fillStyle='#6d7770';ctx.fillRect(-w/2,-h/2,5*scale,h);ctx.fillRect(w/2-5*scale,-h/2,5*scale,h)}else if(o.kind==='cooling'){ctx.fillStyle=d.color;ctx.beginPath();ctx.moveTo(-w*.48,h*.5);ctx.lineTo(-w*.34,-h*.5);ctx.lineTo(w*.34,-h*.5);ctx.lineTo(w*.48,h*.5);ctx.closePath();ctx.fill();ctx.strokeStyle='#c4c6b7';ctx.lineWidth=2;ctx.stroke()}else{ctx.fillStyle=d.color;ctx.fillRect(-w/2,-h/2,w,h);ctx.fillStyle='#48544f';ctx.fillRect(-w*.38,-h*.36,w*.76,h*.18);ctx.fillStyle='#c4c8b7';ctx.fillRect(-w*.34,h*.12,w*.13,h*.22);ctx.fillRect(w*.20,h*.12,w*.13,h*.22);ctx.strokeStyle='#252e2c';ctx.lineWidth=2;ctx.strokeRect(-w/2,-h/2,w,h)}
+ctx.fillStyle='#17211e';ctx.font='bold '+Math.max(10,13*scale)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(d.icon,0,0);if(o===selected){ctx.strokeStyle='#a5e5b7';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.strokeRect(-w/2-4,-h/2-4,w+8,h+8);ctx.setLineDash([])}ctx.restore()});document.getElementById('count').textContent=objects.length;updateStats()}
+function updateStats(){let n=objects.filter(o=>o.kind==='reactor').length,p=objects.filter(o=>o.kind==='turbine').length,c=objects.filter(o=>o.kind==='cooling').length;document.getElementById('power').textContent=(n&&p?Math.min(n,p)*420:0)+' MW';document.getElementById('heat').textContent=(n?Math.min(100,35+n*8):0)+' %';document.getElementById('cool').textContent=(c?Math.min(100,45+c*18):0)+' %';document.getElementById('state').textContent=n&&p&&c?'Simuliert':n?'Unvollständig':'Bereit'}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',1700)}
+function choose(kind){tool=kind;document.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',b.dataset.kind===kind));document.getElementById('select').classList.toggle('active',kind==='select');document.getElementById('delete').classList.toggle('active',kind==='delete');}
+document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>choose(b.dataset.kind));document.getElementById('select').onclick=()=>choose('select');document.getElementById('delete').onclick=()=>choose('delete');
+function hit(p){for(let i=objects.length-1;i>=0;i--){let o=objects[i],d=defs[o.kind];if(Math.abs(p.x-o.x)<d.w/2&&Math.abs(p.y-o.y)<d.h/2)return o}return null}
+function details(){let el=document.getElementById('details');if(!selected){el.innerHTML='<span class="muted">Tippe auf ein Gebäude, um es auszuwählen.</span>';return}let d=defs[selected.kind];el.innerHTML='<b>'+d.name+'</b><label>Bezeichnung</label><input id="objName" style="width:100%;background:#101719;color:white;border:1px solid #455;padding:8px;border-radius:6px" value="'+(selected.name||d.name)+'"><label>Größe</label><div class="muted">'+d.w+' × '+d.h+' Spieleinheiten</div><button id="turn" style="margin-top:8px;width:100%">Drehen ↻</button>';document.getElementById('objName').onchange=e=>selected.name=e.target.value;document.getElementById('turn').onclick=()=>{let x=selected.x;selected.x=selected.y;selected.y=x;draw()}}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});let r=canvas.getBoundingClientRect(),p=world(e.clientX-r.left,e.clientY-r.top);if(pointers.size===2){drag={pinch:true,dist:dist([...pointers.values()]),scale,ox,oy};return}let o=hit(p);if(tool==='delete'){if(o){objects=objects.filter(x=>x!==o);if(selected===o)selected=null;draw();details()}return}if(defs[tool]&&tool!=='select'){let n={kind:tool,x:p.x,y:p.y};objects.push(n);selected=n;choose('select');details();draw();return}if(o){selected=o;drag={obj:o,dx:p.x-o.x,dy:p.y-o.y};details()}else{selected=null;drag={pan:true,x:e.clientX,y:e.clientY,ox,oy};details()}draw()});
+function dist(a){return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}
+canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;let old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2&&drag?.pinch){let d=dist([...pointers.values()]);let r=canvas.getBoundingClientRect(),cx=((pointers.get([...pointers.keys()][0]).x+pointers.get([...pointers.keys()][1]).x)/2)-r.left,cy=((pointers.get([...pointers.keys()][0]).y+pointers.get([...pointers.keys()][1]).y)/2)-r.top;let ns=Math.max(.45,Math.min(2.5,drag.scale*d/Math.max(1,drag.dist)));let wx=(cx-drag.ox)/drag.scale,wy=(cy-drag.oy)/drag.scale;scale=ns;ox=cx-wx*scale;oy=cy-wy*scale;draw();return}if(!drag)return;let r=canvas.getBoundingClientRect(),p=world(e.clientX-r.left,e.clientY-r.top);if(drag.obj){drag.obj.x=p.x-drag.dx;drag.obj.y=p.y-drag.dy}else if(drag.pan){ox+=e.clientX-old.x;oy+=e.clientY-old.y}draw()});
+function end(e){pointers.delete(e.pointerId);if(!pointers.size)drag=null;else if(pointers.size===1){drag={pan:true,x:[...pointers.values()][0].x,y:[...pointers.values()][0].y,ox,oy}}}canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+canvas.addEventListener('wheel',e=>{e.preventDefault();let r=canvas.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top,ns=Math.max(.45,Math.min(2.5,scale*(e.deltaY<0?1.1:.9))),wx=(cx-ox)/scale,wy=(cy-oy)/scale;scale=ns;ox=cx-wx*scale;oy=cy-wy*scale;draw()},{passive:false});
+document.getElementById('save').onclick=()=>{localStorage.setItem('kraftwerkSandbox',JSON.stringify(objects));toast('Bauplan auf diesem Gerät gespeichert')};
+document.getElementById('reset').onclick=()=>{if(confirm('Wirklich alle Gebäude entfernen?')){objects=[];selected=null;details();draw();toast('Welt zurückgesetzt')}};
+try{objects=JSON.parse(localStorage.getItem('kraftwerkSandbox')||'[]')}catch{};choose('select');details();resize();
+})();
+</script></body></html>
