@@ -250,7 +250,7 @@ for(let i=0;i<18;i++){const y=7+i*14;flowCtx.beginPath();for(let x=0;x<=256;x+=4
 for(let i=0;i<12;i++){const y=(i*41)%256;flowCtx.beginPath();const x0=(i*67)%256;for(let k=0;k<=68;k+=3){const x=(x0+k)%256,yy=y+Math.sin((x+x0)*.025+i)*1.5;if(k===0)flowCtx.moveTo(x,yy);else flowCtx.lineTo(x,yy)}flowCtx.strokeStyle='rgba(211,235,225,.24)';flowCtx.lineWidth=1;flowCtx.stroke()}
 const flowTexture=new THREE.CanvasTexture(flowCanvas);flowTexture.wrapS=THREE.RepeatWrapping;flowTexture.wrapT=THREE.RepeatWrapping;flowTexture.colorSpace=THREE.SRGBColorSpace;mats.water.map=flowTexture;
 const world=new THREE.Group();scene.add(world);const terrain=new THREE.Group(),nature=new THREE.Group(),riverGroup=new THREE.Group(),buildings=new THREE.Group(),waterGroup=new THREE.Group(),sourceGroup=new THREE.Group(),damGroup=new THREE.Group();world.add(terrain,riverGroup,nature,buildings,waterGroup,sourceGroup,damGroup);
-let riverCurve=null,riverWaterMesh=null,riverWaterBase=null,riverDam=null,fishSchool=[],fishClock=0,nextFishEvent=6;
+let riverCurve=null,riverWaterMesh=null,riverWaterBase=null,riverVolumeMesh=null,riverVolumeBase=null,riverDam=null,fishSchool=[],fishClock=0,nextFishEvent=6;
 function makeFish(color){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshStandardMaterial({color,roughness:.7}));body.scale.set(.72,.48,1.45);g.add(body);const tail=new THREE.Mesh(new THREE.ConeGeometry(.105,.22,5),new THREE.MeshStandardMaterial({color,roughness:.75}));tail.rotation.x=-Math.PI/2;tail.position.z=-.31;g.add(tail);g.userData.tail=tail;g.userData.body=body;const eyeMat=new THREE.MeshBasicMaterial({color:0x101820});for(const s of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,6,6),eyeMat);eye.position.set(s*.105,.045,.19);g.add(eye)}return g}
 function spawnFishSchool(){if(!riverCurve)return;const count=2+Math.floor(Math.random()*4),start=.18+Math.random()*.62,school=[];for(let i=0;i<count;i++){const fish=makeFish(Math.random()<.52?0x9da8ad:0x438eb8);riverGroup.add(fish);school.push({mesh:fish,offset:i*.17,side:(Math.random()-.5)*.24,phase:Math.random()*6.28})}fishSchool.push({fish:school,start,age:0,duration:4.8+count*.12});}
 function updateFish(dt){fishClock+=dt;if(fishClock>=nextFishEvent){spawnFishSchool();fishClock=0;nextFishEvent=12+Math.random()*6}for(let si=fishSchool.length-1;si>=0;si--){const school=fishSchool[si];school.age+=dt;for(let i=0;i<school.fish.length;i++){const f=school.fish[i],localAge=school.age-f.offset,leapDuration=1.05,leapStart=.45+i*.48,leapT=Math.max(0,Math.min(1,(localAge-leapStart)/leapDuration)),isLeaping=localAge>=leapStart&&localAge<leapStart+leapDuration,leap=Math.sin(leapT*Math.PI),u=Math.min(.97,school.start+school.age*.025+i*.004+(isLeaping?leap*.009:0)),p=riverCurve.getPoint(u),tan=riverCurve.getTangent(u),sideX=-tan.z,sideZ=tan.x,jumpHeight=isLeaping?1.55*leap:0;f.mesh.position.set(p.x+sideX*f.side,p.y+.12+jumpHeight,p.z+sideZ*f.side);f.mesh.rotation.y=Math.atan2(tan.x,tan.z)+Math.sin(school.age*5.2+i)*.035;f.mesh.rotation.x=isLeaping?-.62*Math.cos(leapT*Math.PI):Math.sin(school.age*3.1+i)*.025;f.mesh.rotation.z=isLeaping?-.12*Math.sin(leapT*Math.PI*2):Math.sin(school.age*3.1+i*.8)*.025;f.mesh.userData.tail.rotation.y=Math.sin(school.age*13+i*1.7)*.62;f.mesh.userData.body.rotation.y=Math.sin(school.age*10+i*1.7)*.045}if(school.age>school.duration){for(const f of school.fish){riverGroup.remove(f.mesh);f.mesh.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose()})}fishSchool.splice(si,1)}}}
@@ -270,50 +270,26 @@ function addSpring(x,z){waterSources.push({x,z,rate:.17});sourceMarkers();toast(
 function nearestRiverT(x,z){let best=Infinity,bt=.5;for(let i=0;i<=240;i++){const t=i/240,p=riverCurve.getPoint(t),d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);if(d<best){best=d;bt=t}}return bt}
 function updateDamWater(){
  if(!riverWaterMesh||!riverWaterBase||!riverCurve)return;
- const a=riverWaterMesh.geometry.attributes.position;
+ const a=riverWaterMesh.geometry.attributes.position,vol=riverVolumeMesh?.geometry.attributes.position;
  let barrierT=null,level=0;
- if(riverDam){
-  barrierT=riverDam.t;
-  level=riverCurve.getPoint(barrierT).y+1.35;
- }else{
-  // Detect a continuous raised crossing across the actual river channel.
-  for(let seg=5;seg<235;seg++){
-   const t=seg/240,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t);
-   const nx=-tan.z,nz=tan.x,w=riverHalfWidth(p.z)*.90;
-   let lowestAcross=Infinity;
-   for(let k=0;k<=32;k++){
-    const side=-1+2*k/32;
-    const x=p.x+nx*w*side,z=p.z+nz*w*side;
-    lowestAcross=Math.min(lowestAcross,terrainHeightAt(x,z));
-   }
-   const originalBed=height(p.x,p.z);
-   if(terrainHeightAt(p.x,p.z)>originalBed+.13&&lowestAcross>originalBed+.075){
-    barrierT=t;
-    level=Math.max(originalBed+.10,lowestAcross-.035);
-    break;
-   }
+ if(riverDam){barrierT=riverDam.t;level=riverCurve.getPoint(barrierT).y+1.35}
+ else{
+  for(let seg=5;seg<235;seg++){const t=seg/240,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t),nx=-tan.z,nz=tan.x,w=riverHalfWidth(p.z)*.90;let lowestAcross=Infinity;
+   for(let k=0;k<=32;k++){const side=-1+2*k/32,x=p.x+nx*w*side,z=p.z+nz*w*side;lowestAcross=Math.min(lowestAcross,terrainHeightAt(x,z))}
+   const originalBed=height(p.x,p.z);if(terrainHeightAt(p.x,p.z)>originalBed+.13&&lowestAcross>originalBed+.075){barrierT=t;level=Math.max(originalBed+.10,lowestAcross-.035);break}
   }
  }
- for(let i=0;i<a.count;i++){
-  const seg=Math.floor(i/2),t=seg/240,baseY=riverWaterBase[i*3+1];
-  const x=riverWaterBase[i*3],z=riverWaterBase[i*3+2];
-  const pair=seg*2;
-  const midX=(riverWaterBase[pair*3]+riverWaterBase[(pair+1)*3])*.5;
-  const midZ=(riverWaterBase[pair*3+2]+riverWaterBase[(pair+1)*3+2])*.5;
-  if(barrierT!==null&&t<=barrierT){
-   const factor=1+2.05*Math.pow(Math.max(0,1-t/Math.max(.02,barrierT)),1.25);
-   a.array[i*3]=midX+(x-midX)*factor;
-   a.array[i*3+2]=midZ+(z-midZ)*factor;
-   a.array[i*3+1]=Math.max(baseY,level);
-  }else{
-   // Keep the visible water surface above edited terrain, never underneath it.
-   a.array[i*3]=x;
-   a.array[i*3+2]=z;
-   a.array[i*3+1]=Math.max(baseY,terrainHeightAt(x,z)+.045);
+ for(let seg=0;seg<=240;seg++){
+  const t=seg/240,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t),nx=-tan.z,nz=tan.x,pair=seg*2,midX=(riverWaterBase[pair*3]+riverWaterBase[(pair+1)*3])*.5,midZ=(riverWaterBase[pair*3+2]+riverWaterBase[(pair+1)*3+2])*.5;
+  let factor=barrierT!==null&&t<=barrierT?1+2.05*Math.pow(Math.max(0,1-t/Math.max(.02,barrierT)),1.25):1;
+  let y=barrierT!==null&&t<=barrierT?Math.max(p.y+.025,level):Math.max(p.y+.025,terrainHeightAt(p.x,p.z)+.045);
+  const width=riverHalfWidth(p.z)*factor;
+  for(let side=0;side<2;side++){const sign=side?1:-1,idx=pair+side,x=midX+nx*width*sign,z=midZ+nz*width*sign;a.array[idx*3]=x;a.array[idx*3+1]=y;a.array[idx*3+2]=z;
+   if(vol){const vi=seg*4+(side?3:0);vol.array[vi*3]=x;vol.array[vi*3+1]=y;vol.array[vi*3+2]=z}
   }
  }
- a.needsUpdate=true;
- riverWaterMesh.geometry.computeVertexNormals();
+ a.needsUpdate=true;riverWaterMesh.geometry.computeVertexNormals();
+ if(vol){vol.needsUpdate=true;riverVolumeMesh.geometry.computeVertexNormals()}
 }
 function setRiverDam(x,z,knownT=null,notify=true){if(riverDam){if(notify)toast('Es ist bereits ein Staudamm vorhanden');return}const t=knownT==null?nearestRiverT(x,z):knownT,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t),width=riverHalfWidth(p.z)*2.9,g=new THREE.Group();const concrete=new THREE.Mesh(new THREE.BoxGeometry(width,2.7,1.05),new THREE.MeshStandardMaterial({color:0x858b88,roughness:.88}));concrete.position.y=1.15;g.add(concrete);const crest=new THREE.Mesh(new THREE.BoxGeometry(width*1.04,.28,1.18),new THREE.MeshStandardMaterial({color:0x59645f,roughness:.72,metalness:.18}));crest.position.y=2.62;g.add(crest);for(const side of [-1,1]){const tower=new THREE.Mesh(new THREE.BoxGeometry(.65,3.15,1.35),new THREE.MeshStandardMaterial({color:0x737c77,roughness:.85}));tower.position.set(side*width*.43,1.45,0);g.add(tower)}const gate=new THREE.Mesh(new THREE.BoxGeometry(width*.28,1.25,.12),new THREE.MeshStandardMaterial({color:0x394b4b,metalness:.5,roughness:.48}));gate.position.set(0,.82,.57);g.add(gate);g.rotation.y=Math.atan2(tan.x,tan.z);g.position.set(p.x,terrainHeightAt(p.x,p.z),p.z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});damGroup.add(g);riverDam={x,z,t,group:g};updateDamWater();if(notify)toast('Staudamm gebaut · der Fluss staut sich oberhalb auf')}
 function removeRiverDam(){if(!riverDam){toast('Kein Staudamm vorhanden');return}damGroup.remove(riverDam.group);riverDam.group.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose()});riverDam=null;updateDamWater();toast('Staudamm entfernt · der Fluss fließt wieder frei')}
@@ -326,10 +302,25 @@ function clearGroup(g){while(g.children.length){let o=g.children.pop();o.travers
 function addNatureRock(x,z,s){const g=new THREE.Group(),geo=new THREE.DodecahedronGeometry(1,1);geo.scale(.9+rng()*.4,.55+rng()*.35,.8+rng()*.5);const r=new THREE.Mesh(geo,rng()>.5?mats.rock:mats.rock2);r.castShadow=true;r.receiveShadow=true;g.add(r);if(rng()>.4){const cap=new THREE.Mesh(new THREE.DodecahedronGeometry(.72,0),mats.moss);cap.scale.set(1,.17,.85);cap.position.y=.43;g.add(cap)}g.position.set(x,height(x,z)+s*.35,z);g.scale.setScalar(s);g.rotation.y=rng()*6.28;nature.add(g)}
 function addTree(x,z,s){const g=new THREE.Group(),tr=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.22*s,1.8*s,7),new THREE.MeshStandardMaterial({color:0x70533b,roughness:1}));tr.position.y=.9*s;tr.castShadow=true;g.add(tr);for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.IcosahedronGeometry((.85-i*.08)*s,1),new THREE.MeshStandardMaterial({color:[0x71884c,0x819653,0x9aa85d][i],roughness:1,flatShading:true}));crown.position.set((rng()-.5)*.35*s,(1.75+i*.35)*s,(rng()-.5)*.3*s);crown.castShadow=true;g.add(crown)}g.position.set(x,height(x,z),z);g.rotation.y=rng()*6.28;nature.add(g)}
 function addGrass(x,z,s){const g=new THREE.Group();for(let i=0;i<5;i++){let b=new THREE.Mesh(new THREE.ConeGeometry(.12*s,.65*s,4),i%2?mats.grass:mats.grass2);b.position.set((rng()-.5)*.4*s,.3*s,(rng()-.5)*.4*s);b.rotation.z=(rng()-.5)*.65;g.add(b)}g.position.set(x,height(x,z),z);nature.add(g)}
-function createRiver(size){const pts=[],count=18;riverWorldSize=size;riverPhase=rng()*6.28;riverSide=rng()>.5?1:-1;for(let i=0;i<count;i++){let z=-size*.48+i*(size*.96/(count-1));let x=riverCenterX(z);pts.push(new THREE.Vector3(x,height(x,z)+.18,z))}
-const curve=new THREE.CatmullRomCurve3(pts);riverCurve=curve;fishSchool=[];fishClock=0;nextFishEvent=6;const segments=240,verts=[],indices=[],uv=[];for(let i=0;i<=segments;i++){let t=i/segments,p=curve.getPoint(t),tan=curve.getTangent(t),normal=new THREE.Vector3(-tan.z,0,tan.x).normalize();let width=size*(.012+.014*t);for(let j=0;j<2;j++){let v=p.clone().addScaledVector(normal,(j?1:-1)*width);verts.push(v.x,v.y+.025,v.z);uv.push(t*8,j)}}for(let i=0;i<segments;i++){let a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();const water=new THREE.Mesh(geo,mats.water);water.receiveShadow=true;riverWaterMesh=water;riverWaterBase=new Float32Array(geo.attributes.position.array);riverGroup.add(water);
-
-for(let t=.04;t<.98;t+=.055){let p=curve.getPoint(t),tan=curve.getTangent(t),w=size*(.012+.014*t);for(let s of [-1,1]){let x=p.x+s*(-tan.z)*(w*1.18),z=p.z+s*tan.x*(w*1.18);if(rng()>.18)addNatureRock(x,z,.55+rng()*.9);if(rng()>.3)addGrass(x+s*.8,z+s*.5,.6+rng()*.6)}}}
+function createRiver(size){
+ const pts=[],count=18;riverWorldSize=size;riverPhase=rng()*6.28;riverSide=rng()>.5?1:-1;
+ for(let i=0;i<count;i++){let z=-size*.48+i*(size*.96/(count-1)),x=riverCenterX(z);pts.push(new THREE.Vector3(x,height(x,z)+.18,z))}
+ const curve=new THREE.CatmullRomCurve3(pts);riverCurve=curve;fishSchool=[];fishClock=0;nextFishEvent=6;
+ const segments=240,verts=[],indices=[],uv=[],volumeVerts=[],volumeIndices=[];
+ for(let i=0;i<=segments;i++){
+  const t=i/segments,p=curve.getPoint(t),tan=curve.getTangent(t),normal=new THREE.Vector3(-tan.z,0,tan.x).normalize(),width=size*(.012+.014*t);
+  const left=p.clone().addScaledVector(normal,-width),right=p.clone().addScaledVector(normal,width),surfaceY=p.y+.025;
+  verts.push(left.x,surfaceY,left.z,right.x,surfaceY,right.z);uv.push(t*8,0,t*8,1);
+  const bedLeft=terrainHeightAt(left.x,left.z)+.035,bedRight=terrainHeightAt(right.x,right.z)+.035,bedCenter=height(p.x,p.z)+.045;
+  volumeVerts.push(left.x,surfaceY,left.z,left.x,Math.min(bedLeft,bedCenter-.12),left.z,right.x,Math.min(bedRight,bedCenter-.12),right.z,right.x,surfaceY,right.z);
+  if(i<segments){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);const b=i*4;volumeIndices.push(b,b+1,b+4,b+1,b+5,b+4,b+1,b+2,b+5,b+2,b+6,b+5,b+2,b+3,b+6,b+3,b+7,b+6)}
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
+ const water=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xffffff,map:flowTexture,roughness:.2,metalness:.02,transparent:true,opacity:.84,side:THREE.DoubleSide,depthWrite:false}));water.receiveShadow=true;riverWaterMesh=water;riverWaterBase=new Float32Array(geo.attributes.position.array);riverGroup.add(water);
+ const volumeGeo=new THREE.BufferGeometry();volumeGeo.setAttribute('position',new THREE.Float32BufferAttribute(volumeVerts,3));volumeGeo.setIndex(volumeIndices);volumeGeo.computeVertexNormals();
+ riverVolumeMesh=new THREE.Mesh(volumeGeo,new THREE.MeshStandardMaterial({color:0x397d82,roughness:.28,metalness:.02,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:true}));riverVolumeMesh.receiveShadow=true;riverVolumeBase=new Float32Array(volumeGeo.attributes.position.array);riverGroup.add(riverVolumeMesh);
+ for(let t=.04;t<.98;t+=.055){let p=curve.getPoint(t),tan=curve.getTangent(t),w=size*(.012+.014*t);for(let side of [-1,1]){let x=p.x+side*(-tan.z)*(w*1.18),z=p.z+side*tan.x*(w*1.18);if(rng()>.18)addNatureRock(x,z,.55+rng()*.9);if(rng()>.3)addGrass(x+side*.8,z+side*.5,.6+rng()*.6)}}
+}
 const defs={reactor:{name:'Reaktorgebäude',color:0x777f79,w:11,d:9,h:5},turbine:{name:'Turbinenhalle',color:0x9a896c,w:15,d:8,h:4.5},control:{name:'Leitwarte',color:0x71899a,w:8,d:7,h:4},cooling:{name:'Kühlturm',color:0xaaa99b,w:7,d:7,h:10},warehouse:{name:'Lagerhalle',color:0x7d8177,w:10,d:7,h:4},workshop:{name:'Werkstatt',color:0x99795c,w:8,d:6,h:3.8},pipe:{name:'Rohrbrücke',color:0x9aa99b,w:10,d:1.2,h:1.2},sensor:{name:'Messstation',color:0xd0b76b,w:1.6,d:1.6,h:2}};
 let placed=[],selected=null,tool='select',gridVisible=true,history=[],future=[],historyLock=false,terrainFloor=null,gridObject=null;
 function stateData(){return {seed:currentSeed,size:mapSize,objects:placed.map(o=>({kind:o.userData.kind,x:o.position.x,z:o.position.z,rotation:o.rotation.y})),terrainEdits:terrainEdits?Array.from(terrainEdits):null,waterSources:waterSources.map(q=>({x:q.x,z:q.z})),riverDam:riverDam?{x:riverDam.x,z:riverDam.z,t:riverDam.t}:null}}
@@ -364,7 +355,7 @@ function createMapEdges(size){
  underside.rotation.x=-Math.PI/2;underside.position.y=bottom;underside.receiveShadow=true;edgeGroup.add(underside);
  terrain.add(edgeGroup);
 }
-function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);clearGroup(waterGroup);clearGroup(sourceGroup);clearGroup(damGroup);placed=[];selected=null;waterSources=[];riverDam=null;riverWaterMesh=null;riverWaterBase=null;terrainEdits=new Float32Array(101*101);let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();terrainFloor=new THREE.Mesh(geo,mats.soil);terrainFloor.receiveShadow=true;terrain.add(terrainFloor);createMapEdges(mapSize);gridObject=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);gridObject.position.y=.04;gridObject.material.transparent=true;gridObject.material.opacity=.13;gridObject.visible=gridVisible;terrain.add(gridObject);createRiver(mapSize);
+function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);clearGroup(waterGroup);clearGroup(sourceGroup);clearGroup(damGroup);placed=[];selected=null;waterSources=[];riverDam=null;riverWaterMesh=null;riverWaterBase=null;riverVolumeMesh=null;riverVolumeBase=null;terrainEdits=new Float32Array(101*101);let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();terrainFloor=new THREE.Mesh(geo,mats.soil);terrainFloor.receiveShadow=true;terrain.add(terrainFloor);createMapEdges(mapSize);gridObject=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);gridObject.position.y=.04;gridObject.material.transparent=true;gridObject.material.opacity=.13;gridObject.visible=gridVisible;terrain.add(gridObject);createRiver(mapSize);
 let half=mapSize*.48;for(let i=0;i<Math.floor(mapSize*.48);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.16&&Math.abs(z)<mapSize*.19)continue;addGrass(x,z,.4+rng()*.7)}
 for(let i=0;i<Math.floor(mapSize*.19);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.19&&Math.abs(z)<mapSize*.22)continue;addNatureRock(x,z,.6+rng()*1.8)}
 for(let i=0;i<Math.floor(mapSize*.12);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.22&&Math.abs(z)<mapSize*.24)continue;addTree(x,z,.65+rng()*.65)}
