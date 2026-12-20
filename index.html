@@ -125,9 +125,45 @@ button:hover,button.active{background:#18271c;border-color:#6ecb83;color:#a8efb5
 #toast{background:#102017;border:1px solid #6ecb83;color:#b9efc3;border-radius:2px}
 @media(max-width:900px){header{gap:6px;padding:0 7px}.brand{min-width:125px}.brand h1{font-size:10px}#topNav button{padding:8px 6px;font-size:8px}#layout{grid-template-columns:230px minmax(0,1fr)}#rightDock{width:210px}#processStrip{right:220px}.processValues{grid-template-columns:repeat(3,1fr)}#plantOverlay{width:calc(100% - 240px)}}
 @media(max-width:700px){header{height:auto;min-height:90px;display:grid;grid-template-columns:1fr auto;grid-template-rows:40px 38px;gap:2px;padding:4px 7px}#topNav{grid-column:1/3;grid-row:2;overflow-x:auto;justify-content:flex-start}#topNav button{white-space:nowrap;padding:7px 8px}#headerStatus{display:none}.headActions{grid-column:2;grid-row:1}#layout{height:calc(100dvh - 90px);grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:178px;border-right:0;border-bottom:1px solid #28372e;padding:6px}.sideBrand{display:none}.displayGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.readout{padding:5px}.readout strong{font-size:13px}.readout small{font-size:7px}.readout em{font-size:7px}.uiScreen{max-height:142px;overflow:auto}.digitalTree{grid-template-columns:repeat(3,minmax(0,1fr))}.techCard{min-height:76px;padding:6px 5px 5px 24px}.techIcon{width:14px;height:14px;left:5px;top:8px}.techCard h3{font-size:7px}.techCard p{font-size:7px}.techCard .techState{font-size:7px;margin-top:5px;padding-top:4px}#rightDock{top:8px;right:7px;width:154px;padding:6px}.dockHead{font-size:7px}.alarmRow{padding:7px 1px;gap:5px}.alarmRow b{font-size:7px}.alarmRow small{font-size:6px}.coreGrid{grid-template-columns:repeat(6,8px);gap:2px;padding:4px}.coreGrid i{width:8px;height:8px}.coreLegend b,.coreLegend small{font-size:6px}#plantOverlay{top:8px;left:7px;width:calc(100% - 170px);height:105px;padding:6px}.overlayTitle{font-size:7px}.overlayTitle span{display:none}#plantOverlay svg{height:68px}.overlayFoot{font-size:5px}#processStrip{left:7px;right:7px;bottom:7px;padding:6px}#processStrip .stripTitle{font-size:7px}.processValues{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:5px}.processValues>div{padding-left:5px}.processValues small{font-size:6px}.processValues b{font-size:11px;margin-top:2px}#help{bottom:112px;left:7px;max-width:calc(100% - 175px);font-size:7px;padding:5px}#status{top:auto;bottom:112px;left:7px;font-size:7px}#screen-overview .displayGrid{grid-template-columns:repeat(4,1fr)}}
+
+/* Mobile-friendly hide/show controls and slide-away status panels */
+#interfaceToggle{position:fixed;z-index:20;right:10px;top:10px;width:38px;height:38px;padding:0;border-radius:11px;background:#102017eF;border:1px solid #6d9d78;color:#b8efc2;font-size:18px;box-shadow:0 4px 16px #0008}
+#panelHandle{position:absolute;z-index:12;top:0;left:50%;transform:translateX(-50%);width:74px;height:20px;border:1px solid #45614b;border-top:0;border-radius:0 0 12px 12px;background:#0b130e;color:#a8dcb2;display:flex;align-items:center;justify-content:center;font-size:12px;touch-action:pan-y;cursor:pointer}
+#plantOverlay,#rightDock{transition:transform .28s ease,opacity .28s ease}
+body.panels-tucked #plantOverlay,body.panels-tucked #rightDock{transform:translateY(-160%);opacity:0;pointer-events:none}
+body.ui-hidden header,body.ui-hidden #layout>aside,body.ui-hidden #status,body.ui-hidden #help,body.ui-hidden #plantOverlay,body.ui-hidden #rightDock,body.ui-hidden #processStrip,body.ui-hidden #panelHandle{display:none!important}
+body.ui-hidden #layout{height:100dvh!important}
+body.ui-hidden #interfaceToggle{top:8px;right:8px}
+@media (orientation:landscape) and (max-height:600px){
+ header{height:42px;padding:0 8px}
+ #layout{height:calc(100dvh - 42px);grid-template-columns:190px minmax(0,1fr)}
+ aside{max-height:none;min-height:0;padding:5px}
+ .uiScreen{max-height:calc(100dvh - 55px);overflow:auto}
+ #plantOverlay{top:28px;left:8px;width:min(390px,calc(100% - 230px));height:105px;padding:5px 8px}
+ #plantOverlay svg{height:65px}
+ #rightDock{top:28px;right:8px;width:190px;padding:6px}
+ .alarmRow{padding:5px 2px}
+ #processStrip{left:8px;right:208px;bottom:7px;padding:5px 8px}
+ .processValues{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding-top:5px}
+ .processValues small{font-size:6px}.processValues b{font-size:11px}
+ #help{bottom:78px;left:8px;font-size:7px}
+}
+@media (orientation:landscape) and (max-height:600px) and (max-width:900px){
+ header{display:flex;min-height:42px;height:42px}
+ #topNav{overflow-x:auto;justify-content:flex-start}
+ #topNav button{padding:5px 6px;font-size:8px}
+ #layout{grid-template-columns:165px minmax(0,1fr);grid-template-rows:1fr}
+ aside{max-height:none}
+ #rightDock{width:166px}
+ #plantOverlay{width:calc(100% - 185px)}
+ #processStrip{right:180px}
+ .processValues{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #headerStatus{display:none}
+}
+
 </style></head><body>
 <header><div class="brand"><h1>⌬ KRAFTWERK SANDBOX</h1><span class="muted">ANLAGENLEITSTAND · SANDBOX 01</span></div><nav id="topNav"><button class="active" data-screen="overview">Übersicht</button><button data-screen="build">Bauen</button><button data-screen="research">Forschung</button><button data-screen="systems">Systeme</button><button data-screen="staff">Personal</button><button data-screen="map">Weltkarte</button></nav><div id="headerStatus"><i></i> ONLINE</div><div class="headActions"><button id="save">SPEICHERN</button><button id="reset">NEU</button></div></header>
-<div id="layout"><aside>
+<button id="interfaceToggle" aria-label="Interface einblenden oder ausblenden" title="Interface ein-/ausblenden">☰</button><div id="layout"><aside>
 
 
 <section class="uiScreen visible" id="screen-overview">
@@ -192,7 +228,7 @@ button:hover,button.active{background:#18271c;border-color:#6ecb83;color:#a8efb5
 <div class="sec">Anlagenstatus · fiktiv</div><div class="panel"><div class="muted">Leistung: <b id="power">0 MW</b></div><div class="muted">Wärmeindex: <b id="heat">0 %</b></div><div class="muted">Kühlkreislauf: <b id="cool">0 %</b></div></div>
 <p class="muted hide-mobile">Die Natur ist stilisiert und die Baufläche überwiegend eben. Die Kennzahlen sind reine Spielwerte.</p>
 </div>
-</aside><main><canvas id="view"></canvas><div id="status">WELT · <span id="mapinfo">Mittel · Seed STAR-01</span> · <span id="count">0</span> GEBÄUDE</div><div id="plantOverlay"><div class="overlayTitle">ANLAGENSCHEMA <span>LIVE-ÜBERSICHT</span></div><svg viewBox="0 0 640 125" role="img" aria-label="Abstraktes Anlagenflussschema"><g fill="#111a17" stroke="#6fc58c" stroke-width="1.5"><rect x="18" y="37" width="94" height="48"/><rect x="195" y="30" width="104" height="55"/><rect x="385" y="39" width="92" height="46"/><path d="M530 85V37h56v48zM544 37V18h28v19"/></g><g fill="#a8d7b3" font-family="monospace" font-size="10" text-anchor="middle"><text x="65" y="57">REAKTOR</text><text x="65" y="71">MODUL</text><text x="247" y="55">TURBINE</text><text x="247" y="69">HALLE</text><text x="431" y="59">KÜHLUNG</text><text x="558" y="64">NETZ</text></g><g fill="none" stroke="#70d493" stroke-width="2.5" stroke-dasharray="5 5"><path d="M112 61H195M299 61H385M477 61H530"/></g><g fill="#9be5ad"><circle cx="153" cy="61" r="3"/><circle cx="342" cy="61" r="3"/><circle cx="504" cy="61" r="3"/></g></svg><div class="overlayFoot">SCHEMATISCHE STRUKTUR · FIKTIVE STATUSDATEN</div></div><div id="rightDock"><div class="dockHead">ALARME & MELDUNGEN <span class="normalTag">SYSTEM</span></div><div class="alarmRow"><i class="alarmDot red"></i><div><b>Keine kritischen Meldungen</b><small>Systemüberwachung aktiv</small></div></div><div class="alarmRow"><i class="alarmDot amber"></i><div><b>Sandbox-Modus</b><small>Alle Anlagenwerte sind Spielwerte</small></div></div><div class="dockHead reactorDock">REAKTORKERN <span class="normalTag">VORSCHAU</span></div><div class="corePreview"><div class="coreGrid"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i><i style="--n:10"></i><i style="--n:11"></i><i style="--n:12"></i><i style="--n:13"></i><i style="--n:14"></i><i style="--n:15"></i><i style="--n:16"></i><i style="--n:17"></i><i style="--n:18"></i><i style="--n:19"></i><i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i><i style="--n:24"></i><i style="--n:25"></i><i style="--n:26"></i><i style="--n:27"></i><i style="--n:28"></i><i style="--n:29"></i><i style="--n:30"></i><i style="--n:31"></i><i style="--n:32"></i><i style="--n:33"></i><i style="--n:34"></i><i style="--n:35"></i></div><div class="coreLegend"><b>STATUS: STANDBY</b><small>Abstrakte Kernanzeige</small></div></div></div><div id="processStrip"><div class="stripTitle">PROZESSWERTE <span>SIMULIERTE ANZEIGEN</span></div><div class="processValues"><div><small>ELEKTRISCHE LEISTUNG</small><b id="bottomPower">000 MW</b></div><div><small>WÄRMEINDEX</small><b id="bottomHeat">00 %</b></div><div><small>KÜHLKREISLAUF</small><b id="bottomCool">00 %</b></div><div><small>ANLAGENBAUTEN</small><b id="bottomCount">00</b></div><div><small>NETZSTATUS</small><b>STANDBY</b></div><div><small>WELT / SEED</small><b id="bottomSeed">STAR-01</b></div></div></div><div id="toast"></div><div id="help">Karte drehen: ein Finger · Zoomen/Verschieben: zwei Finger · Gebäude auswählen und auf die Karte tippen.</div></main></div>
+</aside><main><canvas id="view"></canvas><div id="panelHandle" role="button" aria-label="Anzeigen nach oben schieben oder herunterholen">⌃</div><div id="status">WELT · <span id="mapinfo">Mittel · Seed STAR-01</span> · <span id="count">0</span> GEBÄUDE</div><div id="plantOverlay"><div class="overlayTitle">ANLAGENSCHEMA <span>LIVE-ÜBERSICHT</span></div><svg viewBox="0 0 640 125" role="img" aria-label="Abstraktes Anlagenflussschema"><g fill="#111a17" stroke="#6fc58c" stroke-width="1.5"><rect x="18" y="37" width="94" height="48"/><rect x="195" y="30" width="104" height="55"/><rect x="385" y="39" width="92" height="46"/><path d="M530 85V37h56v48zM544 37V18h28v19"/></g><g fill="#a8d7b3" font-family="monospace" font-size="10" text-anchor="middle"><text x="65" y="57">REAKTOR</text><text x="65" y="71">MODUL</text><text x="247" y="55">TURBINE</text><text x="247" y="69">HALLE</text><text x="431" y="59">KÜHLUNG</text><text x="558" y="64">NETZ</text></g><g fill="none" stroke="#70d493" stroke-width="2.5" stroke-dasharray="5 5"><path d="M112 61H195M299 61H385M477 61H530"/></g><g fill="#9be5ad"><circle cx="153" cy="61" r="3"/><circle cx="342" cy="61" r="3"/><circle cx="504" cy="61" r="3"/></g></svg><div class="overlayFoot">SCHEMATISCHE STRUKTUR · FIKTIVE STATUSDATEN</div></div><div id="rightDock"><div class="dockHead">ALARME & MELDUNGEN <span class="normalTag">SYSTEM</span></div><div class="alarmRow"><i class="alarmDot red"></i><div><b>Keine kritischen Meldungen</b><small>Systemüberwachung aktiv</small></div></div><div class="alarmRow"><i class="alarmDot amber"></i><div><b>Sandbox-Modus</b><small>Alle Anlagenwerte sind Spielwerte</small></div></div><div class="dockHead reactorDock">REAKTORKERN <span class="normalTag">VORSCHAU</span></div><div class="corePreview"><div class="coreGrid"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i><i style="--n:10"></i><i style="--n:11"></i><i style="--n:12"></i><i style="--n:13"></i><i style="--n:14"></i><i style="--n:15"></i><i style="--n:16"></i><i style="--n:17"></i><i style="--n:18"></i><i style="--n:19"></i><i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i><i style="--n:24"></i><i style="--n:25"></i><i style="--n:26"></i><i style="--n:27"></i><i style="--n:28"></i><i style="--n:29"></i><i style="--n:30"></i><i style="--n:31"></i><i style="--n:32"></i><i style="--n:33"></i><i style="--n:34"></i><i style="--n:35"></i></div><div class="coreLegend"><b>STATUS: STANDBY</b><small>Abstrakte Kernanzeige</small></div></div></div><div id="processStrip"><div class="stripTitle">PROZESSWERTE <span>SIMULIERTE ANZEIGEN</span></div><div class="processValues"><div><small>ELEKTRISCHE LEISTUNG</small><b id="bottomPower">000 MW</b></div><div><small>WÄRMEINDEX</small><b id="bottomHeat">00 %</b></div><div><small>KÜHLKREISLAUF</small><b id="bottomCool">00 %</b></div><div><small>ANLAGENBAUTEN</small><b id="bottomCount">00</b></div><div><small>NETZSTATUS</small><b>STANDBY</b></div><div><small>WELT / SEED</small><b id="bottomSeed">STAR-01</b></div></div></div><div id="toast"></div><div id="help">Karte drehen: ein Finger · Zoomen/Verschieben: zwei Finger · Gebäude auswählen und auf die Karte tippen.</div></main></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -255,4 +291,25 @@ document.querySelector('#reset').onclick=()=>{placed.forEach(o=>buildings.remove
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
 generate('STAR-01');let lastFrame=0;function animate(now){requestAnimationFrame(animate);let dt=Math.min(.05,(now-lastFrame)/1000||0);lastFrame=now;flowTexture.offset.x+=dt*.22; // animiert die Linien entlang des Flusslaufs
 updateFish(dt);controls.update();renderer.render(scene,camera)}animate(0);
+
+/* UI visibility and swipe gestures */
+(()=>{
+ const toggle=document.getElementById('interfaceToggle');
+ const handle=document.getElementById('panelHandle');
+ if(!toggle||!handle)return;
+ toggle.addEventListener('click',()=>{
+  document.body.classList.toggle('ui-hidden');
+  toggle.textContent=document.body.classList.contains('ui-hidden')?'☰':'×';
+  toggle.title=document.body.classList.contains('ui-hidden')?'Interface einblenden':'Interface ausblenden';
+ });
+ handle.addEventListener('click',()=>document.body.classList.toggle('panels-tucked'));
+ let startY=null;
+ handle.addEventListener('pointerdown',e=>{startY=e.clientY;handle.setPointerCapture(e.pointerId)});
+ handle.addEventListener('pointerup',e=>{
+  if(startY===null)return;
+  const delta=e.clientY-startY;startY=null;
+  if(delta < -18)document.body.classList.add('panels-tucked');
+  else if(delta > 18)document.body.classList.remove('panels-tucked');
+ });
+})();
 </script></body></html>
