@@ -268,7 +268,55 @@ function updateWater(){if(!waterDepth||!waterGeo)return;const p=waterGeo.attribu
 function sourceMarkers(){while(sourceGroup.children.length){const o=sourceGroup.children.pop();o.traverse?.(n=>{n.geometry?.dispose();n.material?.dispose()})}for(const q of waterSources){const g=new THREE.Group(),ring=new THREE.Mesh(new THREE.TorusGeometry(.8,.09,6,20),new THREE.MeshStandardMaterial({color:0x75dfc9,emissive:0x164f47})),dot=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshStandardMaterial({color:0xaaffef,emissive:0x247e70}));ring.rotation.x=Math.PI/2;ring.position.y=.12;dot.position.y=.25;g.add(ring,dot);g.position.set(q.x,terrainHeightAt(q.x,q.z),q.z);sourceGroup.add(g)}}
 function addSpring(x,z){waterSources.push({x,z,rate:.17});sourceMarkers();toast('Wasserquelle gesetzt · Wasser tritt langsam aus')}
 function nearestRiverT(x,z){let best=Infinity,bt=.5;for(let i=0;i<=240;i++){const t=i/240,p=riverCurve.getPoint(t),d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);if(d<best){best=d;bt=t}}return bt}
-function updateDamWater(){if(!riverWaterMesh||!riverWaterBase||!riverCurve)return;const a=riverWaterMesh.geometry.attributes.position;let barrierT=null,level=0;if(riverDam){barrierT=riverDam.t;level=riverCurve.getPoint(barrierT).y+1.35}else{for(let seg=5;seg<235;seg++){const t=seg/240,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t),nx=-tan.z,nz=tan.x,w=riverHalfWidth(p.z)*1.12;let lowestAcross=Infinity,minRaised=Infinity,centerRaised=terrainHeightAt(p.x,p.z)-height(p.x,p.z);for(let k=0;k<=32;k++){const side=-1+2*k/32,x=p.x+nx*w*side,z=p.z+nz*w*side,actual=terrainHeightAt(x,z),natural=height(x,z);lowestAcross=Math.min(lowestAcross,actual);minRaised=Math.min(minRaised,actual-natural)}if(centerRaised>.28&&minRaised>.18){barrierT=t;level=lowestAcross-.055;break}}}for(let i=0;i<a.count;i++){const seg=Math.floor(i/2),t=seg/240,baseY=riverWaterBase[i*3+1],pair=seg*2,midX=(riverWaterBase[pair*3]+riverWaterBase[(pair+1)*3])*.5,midZ=(riverWaterBase[pair*3+2]+riverWaterBase[(pair+1)*3+2])*.5;if(barrierT!==null&&t<=barrierT){const factor=1+2.05*Math.pow(Math.max(0,1-t/Math.max(.02,barrierT)),1.25);a.array[i*3]=midX+(riverWaterBase[i*3]-midX)*factor;a.array[i*3+2]=midZ+(riverWaterBase[i*3+2]-midZ)*factor;a.array[i*3+1]=Math.max(baseY,level)}else{a.array[i*3]=riverWaterBase[i*3];a.array[i*3+2]=riverWaterBase[i*3+2];a.array[i*3+1]=baseY}}a.needsUpdate=true;riverWaterMesh.geometry.computeVertexNormals()}
+function updateDamWater(){
+ if(!riverWaterMesh||!riverWaterBase||!riverCurve)return;
+ const a=riverWaterMesh.geometry.attributes.position;
+ let barrierT=null,level=0;
+ if(riverDam){
+  barrierT=riverDam.t;
+  level=riverCurve.getPoint(barrierT).y+1.35;
+ }else{
+  // A natural barrier is detected from the actual terrain mesh across the river bed.
+  // The old test compared every sample with its own original terrain height and
+  // included too much of the banks, so a broad, continuous raised river crossing
+  // could be missed.
+  for(let seg=5;seg<235;seg++){
+   const t=seg/240,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t);
+   const nx=-tan.z,nz=tan.x,w=riverHalfWidth(p.z)*.94;
+   let lowestAcross=Infinity;
+   for(let k=0;k<=40;k++){
+    const side=-1+2*k/40;
+    const x=p.x+nx*w*side,z=p.z+nz*w*side;
+    lowestAcross=Math.min(lowestAcross,terrainHeightAt(x,z));
+   }
+   const originalBed=height(p.x,p.z);
+   // The entire sampled channel must now stand clearly above its original bed.
+   if(lowestAcross>originalBed+.16){
+    barrierT=t;
+    level=Math.max(originalBed+.18,lowestAcross-.045);
+    break;
+   }
+  }
+ }
+ for(let i=0;i<a.count;i++){
+  const seg=Math.floor(i/2),t=seg/240,baseY=riverWaterBase[i*3+1];
+  const pair=seg*2;
+  const midX=(riverWaterBase[pair*3]+riverWaterBase[(pair+1)*3])*.5;
+  const midZ=(riverWaterBase[pair*3+2]+riverWaterBase[(pair+1)*3+2])*.5;
+  if(barrierT!==null&&t<=barrierT){
+   const factor=1+2.05*Math.pow(Math.max(0,1-t/Math.max(.02,barrierT)),1.25);
+   a.array[i*3]=midX+(riverWaterBase[i*3]-midX)*factor;
+   a.array[i*3+2]=midZ+(riverWaterBase[i*3+2]-midZ)*factor;
+   a.array[i*3+1]=Math.max(baseY,level);
+  }else{
+   a.array[i*3]=riverWaterBase[i*3];
+   a.array[i*3+2]=riverWaterBase[i*3+2];
+   a.array[i*3+1]=baseY;
+  }
+ }
+ a.needsUpdate=true;
+ riverWaterMesh.geometry.computeVertexNormals();
+}
 function setRiverDam(x,z,knownT=null,notify=true){if(riverDam){if(notify)toast('Es ist bereits ein Staudamm vorhanden');return}const t=knownT==null?nearestRiverT(x,z):knownT,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t),width=riverHalfWidth(p.z)*2.9,g=new THREE.Group();const concrete=new THREE.Mesh(new THREE.BoxGeometry(width,2.7,1.05),new THREE.MeshStandardMaterial({color:0x858b88,roughness:.88}));concrete.position.y=1.15;g.add(concrete);const crest=new THREE.Mesh(new THREE.BoxGeometry(width*1.04,.28,1.18),new THREE.MeshStandardMaterial({color:0x59645f,roughness:.72,metalness:.18}));crest.position.y=2.62;g.add(crest);for(const side of [-1,1]){const tower=new THREE.Mesh(new THREE.BoxGeometry(.65,3.15,1.35),new THREE.MeshStandardMaterial({color:0x737c77,roughness:.85}));tower.position.set(side*width*.43,1.45,0);g.add(tower)}const gate=new THREE.Mesh(new THREE.BoxGeometry(width*.28,1.25,.12),new THREE.MeshStandardMaterial({color:0x394b4b,metalness:.5,roughness:.48}));gate.position.set(0,.82,.57);g.add(gate);g.rotation.y=Math.atan2(tan.x,tan.z);g.position.set(p.x,terrainHeightAt(p.x,p.z),p.z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});damGroup.add(g);riverDam={x,z,t,group:g};updateDamWater();if(notify)toast('Staudamm gebaut · der Fluss staut sich oberhalb auf')}
 function removeRiverDam(){if(!riverDam){toast('Kein Staudamm vorhanden');return}damGroup.remove(riverDam.group);riverDam.group.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose()});riverDam=null;updateDamWater();toast('Staudamm entfernt · der Fluss fließt wieder frei')}
 
