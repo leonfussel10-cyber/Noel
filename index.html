@@ -2,9 +2,110 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#17211d"><title>Kraftwerk Sandbox 3D</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111a18;color:#e8eee8;font:14px system-ui;overflow:hidden}header{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#17221e;border-bottom:1px solid #405047;gap:6px}h1{font-size:15px;margin:0}button,select,input{background:#293a32;color:#eef4ee;border:1px solid #526257;border-radius:8px;padding:8px;font:inherit;min-width:0}button.active{background:#45664d}#layout{height:calc(100dvh - 48px);display:grid;grid-template-columns:220px 1fr}aside{background:#1b2823;padding:9px;overflow:auto;border-right:1px solid #405047}main{position:relative;min-width:0;min-height:0}canvas{width:100%;height:100%;display:block;touch-action:none}.sec{font-size:11px;color:#aab8ad;text-transform:uppercase;letter-spacing:1px;margin:10px 0 5px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.grid button{font-size:12px}.row{display:flex;gap:5px}.row>*{flex:1;width:50%}.panel{border:1px solid #405047;border-radius:8px;padding:8px;margin-top:6px}.muted{color:#aab8ad;font-size:12px}#status,#help{position:absolute;background:#111a18df;border:1px solid #526257;border-radius:8px;padding:8px 10px;pointer-events:none}#status{top:9px;left:9px}#help{bottom:9px;left:9px;right:9px;font-size:11px}#toast{display:none;position:absolute;top:55px;left:50%;transform:translateX(-50%);background:#31543b;padding:8px 12px;border-radius:8px}label{display:block;color:#aab8ad;font-size:11px;margin:6px 0 3px}@media(max-width:700px){#layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:174px;border-right:0;border-bottom:1px solid #405047;padding:6px}.sec{margin:5px 0}.grid{grid-template-columns:repeat(4,1fr)}.grid button{padding:6px 3px;font-size:10px}header{height:45px}#layout{height:calc(100dvh - 45px)}.hide-mobile{display:none}}
+
+/* SCADA interface layer */
+:root{--panel:#172522;--panel2:#20332e;--line:#45645b;--cyan:#59d8ce;--cyan2:#a1fff1;--amber:#e3b65c;--muted:#9bb2aa}
+body{background:#0b1413;color:#e5f1ed;font-family:Inter,system-ui,sans-serif}
+header{height:58px;background:linear-gradient(180deg,#1d302b,#14211e);border-bottom:1px solid #4a7469;box-shadow:0 3px 18px #0008;padding:0 14px}
+h1{font-size:14px;letter-spacing:1.5px;text-transform:uppercase;color:#d9f7ef}
+header .muted{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:#77a99c}
+button,select,input{background:linear-gradient(180deg,#263d37,#1a2c28);border:1px solid #52786c;border-radius:3px;color:#e5f8f2;box-shadow:inset 0 1px #ffffff0b}
+button{letter-spacing:.35px;text-transform:uppercase;font-size:10px;font-weight:650}
+button:hover,button.active{background:linear-gradient(180deg,#28534d,#1d3e39);border-color:var(--cyan);color:var(--cyan2);box-shadow:0 0 10px #43d5c522,inset 0 0 12px #43d5c511}
+#layout{grid-template-columns:252px 1fr}
+aside{background:linear-gradient(180deg,#172723,#101b19);border-right:1px solid #416258;padding:9px}
+.sec{color:#70b9aa;font-size:9px;letter-spacing:1.6px;border-bottom:1px solid #345047;padding-bottom:5px;margin:12px 0 6px}
+.panel{background:linear-gradient(145deg,#20332e,#172622);border:1px solid #416258;border-radius:3px;box-shadow:inset 0 0 18px #0003}
+.muted{color:#9bb2aa}
+#status,#help{background:#101d1bdd;border:1px solid #477268;border-radius:3px;color:#c8e8df;backdrop-filter:blur(8px)}
+#status{font-size:10px;letter-spacing:.7px;text-transform:uppercase}
+#toast{background:#17443d;border:1px solid var(--cyan);border-radius:3px;color:#dffff8}
+#sideNav{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+#sideNav button{padding:9px 5px;text-align:left}
+#sideNav button span{display:block;color:#78a99d;font-size:8px;margin-top:3px;letter-spacing:1px}
+.uiScreen{display:none}.uiScreen.visible{display:block}
+.displayGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.readout{padding:8px;border:1px solid #3c6258;background:#13221f;min-width:0}
+.readout small{display:block;color:#8bb2a7;font-size:8px;letter-spacing:1.2px;text-transform:uppercase}
+.readout strong{display:block;font:600 19px ui-monospace,monospace;color:#76e5d7;margin-top:4px}
+.readout em{display:block;color:#86a99f;font-size:9px;font-style:normal;margin-top:2px}
+.digitalTree{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.techCard{position:relative;padding:9px 8px 8px;background:linear-gradient(135deg,#20332f,#111f1c);border:1px solid #47766a;min-height:94px;overflow:hidden}
+.techCard:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#48cfc1}
+.techCard h3{margin:0 0 5px;font:600 10px system-ui;color:#b9fff0;letter-spacing:.8px;text-transform:uppercase}
+.techCard p{margin:0;color:#9bb8ae;font-size:9px;line-height:1.4}
+.techCard .techState{display:flex;align-items:center;gap:5px;margin-top:8px;color:#65dccc;font:9px ui-monospace,monospace;text-transform:uppercase}
+.lamp{width:6px;height:6px;border-radius:50%;background:#56e0c8;box-shadow:0 0 7px #56e0c8}
+.techCard.locked{opacity:.55}.techCard.locked:before{background:#788b84}.techCard.locked .lamp{background:#87948d;box-shadow:none}
+.meter{height:5px;background:#0b1513;border:1px solid #35564e;margin-top:5px}.meter i{display:block;height:100%;width:32%;background:#50d9c8}
+.screenHeading{font-size:11px;color:#d8fff5;letter-spacing:1.3px;text-transform:uppercase;margin:4px 0 8px}
+@media(max-width:700px){#layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:238px;padding:6px}#sideNav{grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:5px}#sideNav button{padding:6px 4px;font-size:9px}#sideNav button span{font-size:7px}.uiScreen{max-height:165px;overflow:auto}.displayGrid{grid-template-columns:repeat(4,1fr)}.readout{padding:5px}.readout strong{font-size:14px}.digitalTree{grid-template-columns:repeat(3,1fr)}.techCard{min-height:84px;padding:6px}.techCard h3{font-size:8px}.techCard p{font-size:8px}.sec{margin:7px 0 4px}#help{font-size:9px}}
+
 </style></head><body>
 <header><div><h1>⚙ Kraftwerk Sandbox · 3D</h1><span class="muted">Prototyp · prozedurale Welt</span></div><div class="row"><button id="save">Speichern</button><button id="reset">Neu</button></div></header>
 <div id="layout"><aside>
+
+<nav id="sideNav">
+<button class="active" data-screen="overview">▦ Übersicht<span>ANLAGENLEITSTAND</span></button>
+<button data-screen="build">⌖ Bauen<span>GEBÄUDE & WERKZEUGE</span></button>
+<button data-screen="research">▤ Forschung<span>TECHNOLOGIEBAUM</span></button>
+<button data-screen="systems">⌁ Systeme<span>ENERGIE & KREISLÄUFE</span></button>
+<button data-screen="staff">♙ Personal<span>WERK & DIENST</span></button>
+<button data-screen="map">◎ Weltkarte<span>GELÄNDE & SEED</span></button>
+</nav>
+<section class="uiScreen visible" id="screen-overview">
+<div class="screenHeading">Zentraler Anlagenleitstand</div>
+<div class="displayGrid">
+<div class="readout"><small>Elektrische Leistung</small><strong id="dashPower">000 MW</strong><em>Simulierter Netzstatus</em></div>
+<div class="readout"><small>Thermischer Status</small><strong id="dashHeat">00 %</strong><em>Abstrakter Wärmeindex</em></div>
+<div class="readout"><small>Kühlkreislauf</small><strong id="dashCool">00 %</strong><em>Systemverfügbarkeit</em></div>
+<div class="readout"><small>Gebäude im Areal</small><strong id="dashCount">00</strong><em>Aktuelle Bauobjekte</em></div>
+</div>
+<div class="sec">Systemmeldungen</div>
+<div class="panel"><div id="systemMessage" class="muted">STANDBY · Anlage bereit für den Ausbau.</div><div class="meter"><i id="systemMeter"></i></div></div>
+<div class="sec">Schnellzugriff</div>
+<div class="grid"><button data-goto="build">Baueditor öffnen</button><button data-goto="research">Forschung öffnen</button></div>
+</section>
+<section class="uiScreen" id="screen-build">
+<div class="screenHeading">Bau- und Konstruktionseditor</div>
+<div class="muted">Gebäude auswählen und anschließend auf die Karte tippen. Drehung und Auswahl erfolgen direkt am Objekt.</div>
+</section>
+<section class="uiScreen" id="screen-research">
+<div class="screenHeading">Technologie- und Forschungsübersicht</div>
+<div class="muted" style="margin-bottom:7px">Digitale Systemtafeln · Forschungsstufen werden im Prototyp als Vorschau angezeigt.</div>
+<div class="digitalTree">
+<div class="techCard"><h3>Grundlagen der Anlage</h3><p>Gebäudeplanung, Infrastruktur und Anlagenübersicht.</p><div class="techState"><i class="lamp"></i> BASISSTUFE</div></div>
+<div class="techCard"><h3>Energieverteilung</h3><p>Netzstruktur und elektrische Versorgung.</p><div class="techState"><i class="lamp"></i> VERFÜGBAR</div></div>
+<div class="techCard"><h3>Kühltechnik</h3><p>Abstrakte Kühlkreisläufe und Statusüberwachung.</p><div class="techState"><i class="lamp"></i> VERFÜGBAR</div></div>
+<div class="techCard locked"><h3>Automatisierung</h3><p>Erweiterte Überwachung und Anlagensteuerung.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
+<div class="techCard locked"><h3>Messsysteme</h3><p>Messstationen und fiktive Umgebungsanzeigen.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
+<div class="techCard locked"><h3>Personal & Logistik</h3><p>Organisation, Wege und Betriebsabläufe.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
+</div>
+</section>
+<section class="uiScreen" id="screen-systems">
+<div class="screenHeading">Technische Systeme</div>
+<div class="displayGrid">
+<div class="readout"><small>Netzstatus</small><strong>STANDBY</strong><em>Keine Netzsimulation aktiv</em></div>
+<div class="readout"><small>Rohrsysteme</small><strong>0 LIN.</strong><em>Verbindungen im Ausbau</em></div>
+<div class="readout"><small>Messpunkte</small><strong>0</strong><em>Keine Messstationen erfasst</em></div>
+<div class="readout"><small>Warnmeldungen</small><strong>00</strong><em>Keine aktiven Meldungen</em></div>
+</div>
+<div class="panel muted" style="margin-top:7px">Die Anzeigen sind derzeit eine funktionale Benutzeroberflächen-Vorschau. Eine echte technische Simulation ist noch nicht implementiert.</div>
+</section>
+<section class="uiScreen" id="screen-staff">
+<div class="screenHeading">Personal- und Betriebsübersicht</div>
+<div class="displayGrid">
+<div class="readout"><small>Personalbestand</small><strong>00</strong><em>Keine Figuren eingesetzt</em></div>
+<div class="readout"><small>Dienststatus</small><strong>STANDBY</strong><em>Keine Schichten aktiv</em></div>
+</div>
+<div class="panel muted" style="margin-top:7px">Personal, begehbare Innenräume und Schichtabläufe sind für einen späteren Ausbauschritt vorgesehen.</div>
+</section>
+<section class="uiScreen" id="screen-map">
+<div class="screenHeading">Welt- und Geländekonfiguration</div>
+<div class="muted">Kartengröße und Seed einstellen, danach eine neue Welt generieren.</div>
+</section>
+
+<div id="legacyControls" class="uiScreen">
 <div class="sec">Karte generieren</div><div class="row"><select id="size"><option value="90">Klein · 90 × 90</option><option value="140" selected>Mittel · 140 × 140</option><option value="210">Groß · 210 × 210</option></select><input id="seed" value="STAR-01" aria-label="Seed"></div><button id="generate" style="width:100%;margin-top:5px">↻ Neue Karte erzeugen</button>
 <div class="sec">Gebäude platzieren</div><div class="grid" id="tools"><button data-kind="reactor">☢ Reaktor</button><button data-kind="turbine">⚙ Turbinenhalle</button><button data-kind="control">▦ Leitwarte</button><button data-kind="cooling">♧ Kühlturm</button><button data-kind="warehouse">▤ Lager</button><button data-kind="workshop">🔧 Werkstatt</button><button data-kind="pipe">━ Rohrbrücke</button><button data-kind="sensor">⌁ Messstation</button></div>
 <div class="sec">Fisch-Test</div><button id="fishTest" style="width:100%">🐟 Fische erscheinen lassen</button><div class="muted" style="margin-top:4px">Erzeugt sofort eine kleine Fischgruppe im Fluss.</div>
@@ -12,6 +113,7 @@
 <div class="sec">Auswahl</div><div class="panel" id="details"><span class="muted">Gebäude auswählen, um es zu bearbeiten.</span></div>
 <div class="sec">Anlagenstatus · fiktiv</div><div class="panel"><div class="muted">Leistung: <b id="power">0 MW</b></div><div class="muted">Wärmeindex: <b id="heat">0 %</b></div><div class="muted">Kühlkreislauf: <b id="cool">0 %</b></div></div>
 <p class="muted hide-mobile">Die Natur ist stilisiert und die Baufläche überwiegend eben. Die Kennzahlen sind reine Spielwerte.</p>
+</div>
 </aside><main><canvas id="view"></canvas><div id="status">Welt · <span id="mapinfo">Mittel · Seed STAR-01</span> · <span id="count">0</span> Gebäude</div><div id="toast"></div><div id="help">Mit einem Finger drehen · Mit zwei Fingern zoomen und verschieben. Gebäude auswählen und auf die Karte tippen. Der Fluss wird bei jeder Seed-Generierung neu angelegt.</div></main></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -47,7 +149,7 @@ for(let t=.04;t<.98;t+=.055){let p=curve.getPoint(t),tan=curve.getTangent(t),w=s
 const defs={reactor:{name:'Reaktorgebäude',color:0x777f79,w:11,d:9,h:5},turbine:{name:'Turbinenhalle',color:0x9a896c,w:15,d:8,h:4.5},control:{name:'Leitwarte',color:0x71899a,w:8,d:7,h:4},cooling:{name:'Kühlturm',color:0xaaa99b,w:7,d:7,h:10},warehouse:{name:'Lagerhalle',color:0x7d8177,w:10,d:7,h:4},workshop:{name:'Werkstatt',color:0x99795c,w:8,d:6,h:3.8},pipe:{name:'Rohrbrücke',color:0x9aa99b,w:10,d:1.2,h:1.2},sensor:{name:'Messstation',color:0xd0b76b,w:1.6,d:1.6,h:2}};
 let placed=[],selected=null,tool='select';
 function building(kind,x,z){let d=defs[kind],g=new THREE.Group(),body;if(kind==='cooling'){body=new THREE.Mesh(new THREE.CylinderGeometry(d.w*.48,d.w*.62,d.h,12,1,true),new THREE.MeshStandardMaterial({color:d.color,roughness:.82}));body.position.y=d.h/2;g.add(body);let rim=new THREE.Mesh(new THREE.TorusGeometry(d.w*.48,.18,6,16),new THREE.MeshStandardMaterial({color:0xc0bfb1}));rim.rotation.x=Math.PI/2;rim.position.y=d.h;g.add(rim)}else{body=new THREE.Mesh(new THREE.BoxGeometry(d.w,d.h,d.d),new THREE.MeshStandardMaterial({color:d.color,roughness:.82,metalness:.12}));body.position.y=d.h/2;g.add(body);let roof=new THREE.Mesh(new THREE.BoxGeometry(d.w*1.04,.35,d.d*1.04),new THREE.MeshStandardMaterial({color:0x4b5750,roughness:.8}));roof.position.y=d.h+.15;g.add(roof);let door=new THREE.Mesh(new THREE.BoxGeometry(.9,1.8,.12),new THREE.MeshStandardMaterial({color:0x424d48}));door.position.set(0,.9,d.d/2+.07);g.add(door)}g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.position.set(x,height(x,z),z);g.userData={kind};buildings.add(g);placed.push(g);selected=g;updateUI();return g}
-function updateUI(){document.querySelector('#count').textContent=placed.length;let n=placed.filter(o=>o.userData.kind==='reactor').length,t=placed.filter(o=>o.userData.kind==='turbine').length,c=placed.filter(o=>o.userData.kind==='cooling').length;document.querySelector('#power').textContent=(n&&t?Math.min(n,t)*420:0)+' MW';document.querySelector('#heat').textContent=(n?Math.min(100,35+n*8):0)+' %';document.querySelector('#cool').textContent=(c?Math.min(100,45+c*18):0)+' %';showDetails()}
+function updateUI(){document.querySelector('#count').textContent=placed.length;document.querySelector('#dashCount').textContent=String(placed.length).padStart(2,'0');let n=placed.filter(o=>o.userData.kind==='reactor').length,t=placed.filter(o=>o.userData.kind==='turbine').length,c=placed.filter(o=>o.userData.kind==='cooling').length;document.querySelector('#power').textContent=(n&&t?Math.min(n,t)*420:0)+' MW';document.querySelector('#heat').textContent=(n?Math.min(100,35+n*8):0)+' %';document.querySelector('#cool').textContent=(c?Math.min(100,45+c*18):0)+' %';document.querySelector('#dashPower').textContent=(n&&t?Math.min(n,t)*420:0)+' MW';document.querySelector('#dashHeat').textContent=(n?Math.min(100,35+n*8):0)+' %';document.querySelector('#dashCool').textContent=(c?Math.min(100,45+c*18):0)+' %';document.querySelector('#systemMessage').textContent=n&&t?'ANLAGE ERKANNT · Fiktive Leistungsanzeige aktiv.':'STANDBY · Für Leistungsanzeige Reaktor und Turbinenhalle platzieren.';document.querySelector('#systemMeter').style.width=(n&&t?Math.min(100,Math.min(n,t)*24):8)+'%';showDetails()}
 function showDetails(){let el=document.querySelector('#details');if(!selected){el.innerHTML='<span class="muted">Gebäude auswählen, um es zu bearbeiten.</span>';return}let k=selected.userData.kind;el.innerHTML='<b>'+defs[k].name+'</b><div class="muted">Position '+selected.position.x.toFixed(1)+' / '+selected.position.z.toFixed(1)+'</div><button id="turn" style="width:100%;margin-top:6px">Drehen ↻</button>';document.querySelector('#turn').onclick=()=>{selected.rotation.y+=Math.PI/2}}
 function toast(s){let e=document.querySelector('#toast');e.textContent=s;e.style.display='block';setTimeout(()=>e.style.display='none',1900)}
 function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);placed=[];selected=null;let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();let floor=new THREE.Mesh(geo,mats.soil);floor.receiveShadow=true;terrain.add(floor);let grid=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);grid.position.y=.04;grid.material.transparent=true;grid.material.opacity=.13;terrain.add(grid);createRiver(mapSize);
@@ -55,6 +157,12 @@ let half=mapSize*.48;for(let i=0;i<Math.floor(mapSize*.48);i++){let x=(rng()-.5)
 for(let i=0;i<Math.floor(mapSize*.19);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.19&&Math.abs(z)<mapSize*.22)continue;addNatureRock(x,z,.6+rng()*1.8)}
 for(let i=0;i<Math.floor(mapSize*.12);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.22&&Math.abs(z)<mapSize*.24)continue;addTree(x,z,.65+rng()*.65)}
 controls.target.set(0,0,0);camera.position.set(mapSize*.34,mapSize*.3,mapSize*.4);controls.update();document.querySelector('#mapinfo').textContent=(mapSize===90?'Klein':mapSize===140?'Mittel':'Groß')+' · Seed '+currentSeed;updateUI();toast('Neue Karte mit Seed '+currentSeed+' erstellt')}
+
+document.querySelectorAll('#sideNav [data-screen]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#sideNav [data-screen]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-'+b.dataset.screen).classList.add('visible');if(b.dataset.screen==='build')document.querySelector('#legacyControls').classList.add('visible');else document.querySelector('#legacyControls').classList.remove('visible')});
+document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>document.querySelector('#sideNav [data-screen="'+b.dataset.goto+'"]').click());
+document.querySelector('#sideNav [data-screen="build"]').onclick=()=>{document.querySelectorAll('#sideNav [data-screen]').forEach(x=>x.classList.toggle('active',x.dataset.screen==='build'));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-build').classList.add('visible');document.querySelector('#legacyControls').classList.add('visible')};
+document.querySelector('#sideNav [data-screen="map"]').onclick=()=>{document.querySelectorAll('#sideNav [data-screen]').forEach(x=>x.classList.toggle('active',x.dataset.screen==='map'));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-map').classList.add('visible');document.querySelector('#legacyControls').classList.add('visible')};
+
 document.querySelector('#generate').onclick=()=>generate(document.querySelector('#seed').value.trim()||'1');
 document.querySelector('#fishTest').onclick=()=>{if(!riverCurve){toast('Erst eine Karte erzeugen');return}spawnFishSchool();toast('Fischgruppe wurde im Fluss erzeugt')};
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{tool=b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));document.querySelector('#select').classList.remove('active');document.querySelector('#delete').classList.remove('active')});
