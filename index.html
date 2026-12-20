@@ -496,13 +496,56 @@ document.querySelector('#saveLocal').onclick=()=>saveGame();document.querySelect
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{tool=b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));document.querySelector('#select').classList.remove('active');document.querySelector('#delete').classList.remove('active')});
 document.querySelector('#select').onclick=()=>{tool='select';document.querySelectorAll('[data-kind]').forEach(x=>x.classList.remove('active'));document.querySelector('#select').classList.add('active');document.querySelector('#delete').classList.remove('active')};
 document.querySelector('#delete').onclick=()=>{tool='delete';document.querySelectorAll('[data-kind]').forEach(x=>x.classList.remove('active'));document.querySelector('#delete').classList.add('active');document.querySelector('#select').classList.remove('active')};
-const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hitPoint=new THREE.Vector3();let pointerStart=null,dragObj=null;
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hitPoint=new THREE.Vector3();let pointerStart=null,dragObj=null,holdTimer=null,holdTriggered=false,lastTapAt=0,lastTapPos=null,tapTimer=null,dragHistorySaved=false;
+controls.mouseButtons.LEFT=THREE.MOUSE.PAN;
+controls.touches.ONE=THREE.TOUCH.PAN;
+controls.touches.TWO=THREE.TOUCH.DOLLY_ROTATE;
 function setMouse(e){let r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;ray.setFromCamera(mouse,camera)}
 function groundPoint(e){setMouse(e);const hits=terrainFloor?ray.intersectObject(terrainFloor,false):[];if(hits.length)return hits[0].point.clone();return ray.ray.intersectPlane(plane,hitPoint)?hitPoint.clone():null}
 function snapValue(v){const step=Number(document.querySelector('#gridStep').value);return step>0?Math.round(v/step)*step:v}
-canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;if(['up','down','smooth'].includes(terrainMode)){e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch(_){}controls.enabled=false;sculpting=true;recordHistory();const p=groundPoint(e);if(p)sculptAt(p);return}pointerStart={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointermove',e=>{if(sculpting){const p=groundPoint(e);if(p)sculptAt(p)}});
-canvas.addEventListener('pointerup',e=>{if(sculpting){sculpting=false;controls.enabled=true;try{canvas.releasePointerCapture(e.pointerId)}catch(_){}updateDamWater();return}if(!pointerStart||Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>6){pointerStart=null;return}let p=groundPoint(e);pointerStart=null;if(!p)return;setMouse(e);const sourceHit=ray.intersectObjects(sourceGroup.children,true)[0];if(sourceHit){let sg=sourceHit.object;while(sg&&sg.parent!==sourceGroup)sg=sg.parent;if(sg&&Number.isInteger(sg.userData.sourceIndex)){selectedSourceIndex=sg.userData.sourceIndex;applySourceStrength(waterSources[selectedSourceIndex].strength||1);sourceMarkers();toast('Quelle ausgewählt · Stärke '+sourceStrengthLevel+'/5');return}}if(terrainMode==='spring'){recordHistory();addSpring(p.x,p.z);return}if(terrainMode==='dam'){recordHistory();setRiverDam(p.x,p.z);return}if(terrainMode==='removeDam'){recordHistory();removeRiverDam();return}if(terrainMode==='remove'){if(!waterSources.length){toast('Keine Quelle vorhanden');return}recordHistory();let k=0,best=Infinity;waterSources.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best){best=d;k=i}});waterSources.splice(k,1);sourceMarkers();toast('Wasserquelle entfernt');return}if(tool==='delete'||tool==='select'){setMouse(e);let hits=ray.intersectObjects(buildings.children,true);let obj=hits.length?hits[0].object:null;while(obj&&obj.parent!==buildings)obj=obj.parent;if(tool==='delete'&&obj){recordHistory();buildings.remove(obj);placed=placed.filter(x=>x!==obj);if(selected===obj)selected=null;updateUI()}else if(obj){selected=obj;showDetails()}else{selected=null;showDetails()}}else{recordHistory();building(tool,snapValue(p.x),snapValue(p.z));tool='select';document.querySelector('#select').click()}});
-canvas.addEventListener('pointercancel',e=>{if(sculpting){sculpting=false;controls.enabled=true;updateDamWater()}});
+function objectAt(e){setMouse(e);let h=ray.intersectObjects(buildings.children,true);let o=h.length?h[0].object:null;while(o&&o.parent!==buildings)o=o.parent;return o}
+function performTap(e){
+ let p=groundPoint(e);if(!p)return;setMouse(e);
+ const sourceHit=ray.intersectObjects(sourceGroup.children,true)[0];
+ if(sourceHit){let sg=sourceHit.object;while(sg&&sg.parent!==sourceGroup)sg=sg.parent;if(sg&&Number.isInteger(sg.userData.sourceIndex)){selectedSourceIndex=sg.userData.sourceIndex;applySourceStrength(waterSources[selectedSourceIndex].strength||1);sourceMarkers();toast('Quelle ausgewählt · Stärke '+sourceStrengthLevel+'/5');return}}
+ if(terrainMode==='spring'){recordHistory();addSpring(p.x,p.z);return}
+ if(terrainMode==='dam'){recordHistory();setRiverDam(p.x,p.z);return}
+ if(terrainMode==='removeDam'){recordHistory();removeRiverDam();return}
+ if(terrainMode==='remove'){if(!waterSources.length){toast('Keine Quelle vorhanden');return}recordHistory();let k=0,best=Infinity;waterSources.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best){best=d;k=i}});waterSources.splice(k,1);sourceMarkers();toast('Wasserquelle entfernt');return}
+ const obj=objectAt(e);
+ if(tool==='delete'&&obj){recordHistory();buildings.remove(obj);placed=placed.filter(x=>x!==obj);if(selected===obj)selected=null;updateUI();return}
+ if(tool==='select'){if(obj){selected=obj;showDetails()}else{selected=null;showDetails()}return}
+ if(obj){selected=obj;showDetails();return}
+ recordHistory();building(tool,snapValue(p.x),snapValue(p.z));tool='select';document.querySelector('#select').click();
+}
+function resetCamera(){controls.target.set(0,0,0);camera.position.set(mapSize*.34,mapSize*.3,mapSize*.4);controls.update();toast('Kamera zurückgesetzt')}
+canvas.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'&&e.isPrimary===false){clearTimeout(holdTimer);pointerStart=null;return}
+ if(['up','down','smooth'].includes(terrainMode)){e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch(_){}controls.enabled=false;sculpting=true;recordHistory();const p=groundPoint(e);if(p)sculptAt(p);return}
+ pointerStart={x:e.clientX,y:e.clientY,pointerId:e.pointerId};holdTriggered=false;dragHistorySaved=false;
+ clearTimeout(holdTimer);
+ holdTimer=setTimeout(()=>{
+  if(!pointerStart)return;
+  const obj=objectAt(e);
+  if(obj){holdTriggered=true;dragObj=obj;selected=obj;recordHistory();dragHistorySaved=true;controls.enabled=false;showDetails();toast('Objekt ausgewählt · ziehen zum Verschieben')}
+ },430);
+});
+canvas.addEventListener('pointermove',e=>{
+ if(sculpting){const p=groundPoint(e);if(p)sculptAt(p);return}
+ if(dragObj&&holdTriggered){const p=groundPoint(e);if(p){dragObj.position.x=snapValue(p.x);dragObj.position.z=snapValue(p.z);showDetails()}return}
+ if(pointerStart&&Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>9)clearTimeout(holdTimer);
+});
+canvas.addEventListener('pointerup',e=>{
+ if(sculpting){sculpting=false;controls.enabled=true;try{canvas.releasePointerCapture(e.pointerId)}catch(_){}updateDamWater();return}
+ clearTimeout(holdTimer);
+ if(dragObj&&holdTriggered){dragObj=null;holdTriggered=false;controls.enabled=true;updateUI();return}
+ if(!pointerStart||Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>9){pointerStart=null;return}
+ const pos={x:e.clientX,y:e.clientY};pointerStart=null;
+ const now=Date.now(),isDouble=lastTapAt&&now-lastTapAt<300&&lastTapPos&&Math.hypot(pos.x-lastTapPos.x,pos.y-lastTapPos.y)<28;
+ if(isDouble){clearTimeout(tapTimer);lastTapAt=0;lastTapPos=null;const obj=objectAt(e);if(obj){selected=obj;showDetails();toast('Objektinformationen geöffnet')}else resetCamera();return}
+ lastTapAt=now;lastTapPos=pos;clearTimeout(tapTimer);tapTimer=setTimeout(()=>{lastTapAt=0;lastTapPos=null;performTap(e)},230);
+});
+canvas.addEventListener('pointercancel',e=>{clearTimeout(holdTimer);pointerStart=null;dragObj=null;holdTriggered=false;if(sculpting){sculpting=false;controls.enabled=true;updateDamWater()}});
 function saveGame(){try{localStorage.setItem('plant3dSave',JSON.stringify(stateData()));toast('Spielstand lokal gespeichert')}catch(e){toast('Speichern fehlgeschlagen · Speicher prüfen')}}
 function loadGame(){try{const raw=localStorage.getItem('plant3dSave');if(!raw){toast('Noch kein Spielstand vorhanden');return}const data=JSON.parse(raw);if(!data||!Array.isArray(data.objects))throw new Error('invalid save');recordHistory();restoreState(data);toast('Spielstand geladen')}catch(e){toast('Spielstand konnte nicht geladen werden')}}
 document.querySelector('#save').onclick=saveGame;document.getElementById('tOff').onclick=()=>setTerrainMode('none');document.getElementById('tUp').onclick=()=>setTerrainMode('up');document.getElementById('tDown').onclick=()=>setTerrainMode('down');document.getElementById('tSmooth').onclick=()=>setTerrainMode('smooth');document.getElementById('tSpring').onclick=()=>setTerrainMode('spring');document.getElementById('tRemoveSpring').onclick=()=>setTerrainMode('remove');document.getElementById('tDam').onclick=()=>setTerrainMode('dam');document.getElementById('tRemoveDam').onclick=()=>setTerrainMode('removeDam');document.getElementById('tSize').oninput=e=>document.getElementById('tSizeVal').textContent=e.target.value+' m';document.getElementById('tPower').oninput=e=>document.getElementById('tPowerVal').textContent=(+e.target.value/100).toFixed(2).replace('.',',');document.getElementById('tWater').onclick=()=>{waterEnabled=!waterEnabled;document.getElementById('tWater').textContent='Wasser: '+(waterEnabled?'AN':'AUS');document.getElementById('tWater').classList.toggle('active',waterEnabled)};document.getElementById('tClear').onclick=()=>{recordHistory();if(waterDepth)waterDepth.fill(0);updateWater();toast('Wasser entfernt · Quellen bleiben bestehen')};
