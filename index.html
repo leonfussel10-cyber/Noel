@@ -266,7 +266,30 @@ function building(kind,x,z){let d=defs[kind],g=new THREE.Group(),body;if(kind===
 function updateUI(){document.querySelector('#count').textContent=placed.length;document.querySelector('#dashCount').textContent=String(placed.length).padStart(2,'0');let n=placed.filter(o=>o.userData.kind==='reactor').length,t=placed.filter(o=>o.userData.kind==='turbine').length,c=placed.filter(o=>o.userData.kind==='cooling').length;document.querySelector('#power').textContent=(n&&t?Math.min(n,t)*420:0)+' MW';document.querySelector('#heat').textContent=(n?Math.min(100,35+n*8):0)+' %';document.querySelector('#cool').textContent=(c?Math.min(100,45+c*18):0)+' %';document.querySelector('#dashPower').textContent=(n&&t?Math.min(n,t)*420:0)+' MW';document.querySelector('#dashHeat').textContent=(n?Math.min(100,35+n*8):0)+' %';document.querySelector('#dashCool').textContent=(c?Math.min(100,45+c*18):0)+' %';document.querySelector('#bottomPower').textContent=document.querySelector('#dashPower').textContent;document.querySelector('#bottomHeat').textContent=document.querySelector('#dashHeat').textContent;document.querySelector('#bottomCool').textContent=document.querySelector('#dashCool').textContent;document.querySelector('#bottomCount').textContent=String(placed.length).padStart(2,'0');document.querySelector('#systemMessage').textContent=n&&t?'ANLAGE ERKANNT · Fiktive Leistungsanzeige aktiv.':'STANDBY · Für Leistungsanzeige Reaktor und Turbinenhalle platzieren.';document.querySelector('#systemMeter').style.width=(n&&t?Math.min(100,Math.min(n,t)*24):8)+'%';showDetails()}
 function showDetails(){let el=document.querySelector('#details');if(!selected){el.innerHTML='<span class="muted">Gebäude auswählen, um es zu bearbeiten.</span>';return}let k=selected.userData.kind;el.innerHTML='<b>'+defs[k].name+'</b><div class="muted">Position '+selected.position.x.toFixed(1)+' / '+selected.position.z.toFixed(1)+'</div><button id="turn" style="width:100%;margin-top:6px">Drehen ↻</button>';document.querySelector('#turn').onclick=()=>{selected.rotation.y+=Math.PI/2}}
 function toast(s){let e=document.querySelector('#toast');e.textContent=s;e.style.display='block';setTimeout(()=>e.style.display='none',1900)}
-function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);placed=[];selected=null;let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();let floor=new THREE.Mesh(geo,mats.soil);floor.receiveShadow=true;terrain.add(floor);let grid=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);grid.position.y=.04;grid.material.transparent=true;grid.material.opacity=.13;terrain.add(grid);createRiver(mapSize);
+function createMapEdges(size){
+ const edgeGroup=new THREE.Group(),segments=100,half=size/2,bottom=-7.5;
+ const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,side:THREE.DoubleSide});
+ const sides=[t=>[-half+t*size,-half],t=>[half,-half+t*size],t=>[half-t*size,half],t=>[-half,half-t*size]];
+ for(const point of sides){
+  const positions=[],colors=[],indices=[];
+  for(let i=0;i<=segments;i++){
+   const t=i/segments,[x,z]=point(t),top=height(x,z);
+   positions.push(x,top,z,x,bottom,z);
+   const shade=.78+.12*Math.sin(i*.19);
+   colors.push(.39*shade,.34*shade,.25*shade,.16,.19,.15);
+   if(i<segments){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  const wall=new THREE.Mesh(g,material);wall.receiveShadow=true;wall.castShadow=true;edgeGroup.add(wall);
+ }
+ const underside=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshStandardMaterial({color:0x252b24,roughness:1,side:THREE.DoubleSide}));
+ underside.rotation.x=-Math.PI/2;underside.position.y=bottom;underside.receiveShadow=true;edgeGroup.add(underside);
+ terrain.add(edgeGroup);
+}
+function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);placed=[];selected=null;let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();let floor=new THREE.Mesh(geo,mats.soil);floor.receiveShadow=true;terrain.add(floor);createMapEdges(mapSize);let grid=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);grid.position.y=.04;grid.material.transparent=true;grid.material.opacity=.13;terrain.add(grid);createRiver(mapSize);
 let half=mapSize*.48;for(let i=0;i<Math.floor(mapSize*.48);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.16&&Math.abs(z)<mapSize*.19)continue;addGrass(x,z,.4+rng()*.7)}
 for(let i=0;i<Math.floor(mapSize*.19);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.19&&Math.abs(z)<mapSize*.22)continue;addNatureRock(x,z,.6+rng()*1.8)}
 for(let i=0;i<Math.floor(mapSize*.12);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.22&&Math.abs(z)<mapSize*.24)continue;addTree(x,z,.65+rng()*.65)}
