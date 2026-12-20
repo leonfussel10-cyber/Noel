@@ -243,7 +243,7 @@ const canvas=document.querySelector('#view'),renderer=new THREE.WebGLRenderer({c
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa6b29a);scene.fog=new THREE.Fog(0xa6b29a,110,260);
 const camera=new THREE.PerspectiveCamera(48,1,.1,500);camera.position.set(44,40,52);const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=15;controls.maxDistance=190;
 scene.add(new THREE.HemisphereLight(0xeaf3df,0x59614d,2));const sun=new THREE.DirectionalLight(0xfff0d8,2.4);sun.position.set(-45,70,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);
-const mats={soil:new THREE.MeshStandardMaterial({color:0x788866,roughness:1}),grass:new THREE.MeshStandardMaterial({color:0x81935f,roughness:1,flatShading:true}),grass2:new THREE.MeshStandardMaterial({color:0x9ca96c,roughness:1,flatShading:true}),rock:new THREE.MeshStandardMaterial({color:0x85877d,roughness:1,flatShading:true}),rock2:new THREE.MeshStandardMaterial({color:0x626e68,roughness:1,flatShading:true}),moss:new THREE.MeshStandardMaterial({color:0x9aa95d,roughness:1,flatShading:true}),water:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.42,metalness:.0,side:THREE.DoubleSide})};
+const mats={soil:new THREE.MeshStandardMaterial({color:0x788866,roughness:1}),grass:new THREE.MeshStandardMaterial({color:0x81935f,roughness:1,flatShading:true}),grass2:new THREE.MeshStandardMaterial({color:0x9ca96c,roughness:1,flatShading:true}),rock:new THREE.MeshStandardMaterial({color:0x85877d,roughness:1,flatShading:true}),rock2:new THREE.MeshStandardMaterial({color:0x626e68,roughness:1,flatShading:true}),moss:new THREE.MeshStandardMaterial({color:0x9aa95d,roughness:1,flatShading:true}),water:new THREE.MeshStandardMaterial({color:0xd3e4df,roughness:.58,metalness:.0,transparent:true,opacity:.54,depthWrite:false,side:THREE.DoubleSide})};
 const flowCanvas=document.createElement('canvas');flowCanvas.width=256;flowCanvas.height=256;const flowCtx=flowCanvas.getContext('2d');flowCtx.fillStyle='#285b68';flowCtx.fillRect(0,0,256,256);
 // Waagerechte, leicht wellige Streifen. U (Canvas-X) wird unten entlang des Flusslaufs gelegt.
 for(let i=0;i<18;i++){const y=7+i*14;flowCtx.beginPath();for(let x=0;x<=256;x+=4){const yy=y+Math.sin(x*.024+i*.72)*1.8+Math.sin(x*.011+i*1.3)*.9;if(x===0)flowCtx.moveTo(x,yy);else flowCtx.lineTo(x,yy)}flowCtx.strokeStyle=i%3===0?'rgba(195,229,220,.46)':'rgba(119,187,183,.34)';flowCtx.lineWidth=i%4===0?2.4:1.35;flowCtx.stroke()}
@@ -276,42 +276,40 @@ function updateDamWater(){
   barrierT=riverDam.t;
   level=riverCurve.getPoint(barrierT).y+1.35;
  }else{
-  // A natural barrier is detected from the actual terrain mesh across the river bed.
-  // The old test compared every sample with its own original terrain height and
-  // included too much of the banks, so a broad, continuous raised river crossing
-  // could be missed.
+  // Detect a continuous raised crossing across the actual river channel.
   for(let seg=5;seg<235;seg++){
    const t=seg/240,p=riverCurve.getPoint(t),tan=riverCurve.getTangent(t);
-   const nx=-tan.z,nz=tan.x,w=riverHalfWidth(p.z)*.94;
+   const nx=-tan.z,nz=tan.x,w=riverHalfWidth(p.z)*.90;
    let lowestAcross=Infinity;
-   for(let k=0;k<=40;k++){
-    const side=-1+2*k/40;
+   for(let k=0;k<=32;k++){
+    const side=-1+2*k/32;
     const x=p.x+nx*w*side,z=p.z+nz*w*side;
     lowestAcross=Math.min(lowestAcross,terrainHeightAt(x,z));
    }
    const originalBed=height(p.x,p.z);
-   // The entire sampled channel must now stand clearly above its original bed.
-   if(lowestAcross>originalBed+.16){
+   if(terrainHeightAt(p.x,p.z)>originalBed+.13&&lowestAcross>originalBed+.075){
     barrierT=t;
-    level=Math.max(originalBed+.18,lowestAcross-.045);
+    level=Math.max(originalBed+.10,lowestAcross-.035);
     break;
    }
   }
  }
  for(let i=0;i<a.count;i++){
   const seg=Math.floor(i/2),t=seg/240,baseY=riverWaterBase[i*3+1];
+  const x=riverWaterBase[i*3],z=riverWaterBase[i*3+2];
   const pair=seg*2;
   const midX=(riverWaterBase[pair*3]+riverWaterBase[(pair+1)*3])*.5;
   const midZ=(riverWaterBase[pair*3+2]+riverWaterBase[(pair+1)*3+2])*.5;
   if(barrierT!==null&&t<=barrierT){
    const factor=1+2.05*Math.pow(Math.max(0,1-t/Math.max(.02,barrierT)),1.25);
-   a.array[i*3]=midX+(riverWaterBase[i*3]-midX)*factor;
-   a.array[i*3+2]=midZ+(riverWaterBase[i*3+2]-midZ)*factor;
+   a.array[i*3]=midX+(x-midX)*factor;
+   a.array[i*3+2]=midZ+(z-midZ)*factor;
    a.array[i*3+1]=Math.max(baseY,level);
   }else{
-   a.array[i*3]=riverWaterBase[i*3];
-   a.array[i*3+2]=riverWaterBase[i*3+2];
-   a.array[i*3+1]=baseY;
+   // Keep the visible water surface above edited terrain, never underneath it.
+   a.array[i*3]=x;
+   a.array[i*3+2]=z;
+   a.array[i*3+1]=Math.max(baseY,terrainHeightAt(x,z)+.045);
   }
  }
  a.needsUpdate=true;
