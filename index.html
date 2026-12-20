@@ -260,27 +260,37 @@ function riverCenterX(z){let i=((z/riverWorldSize+.48)/.96)*17;return riverSide*
 function riverHalfWidth(z){let t=Math.max(0,Math.min(1,(z/riverWorldSize+.48)/.96));return riverWorldSize*(.012+.014*t)}
 function height(x,z){let base=.42*Math.sin(x*.055)+.32*Math.cos(z*.052)+.18*Math.sin((x+z)*.035);let d=Math.abs(x-riverCenterX(z)),w=riverHalfWidth(z),r=d/(w*1.42);let valley=-1.85*Math.exp(-Math.pow(r,4));let shoulder=.20*Math.exp(-Math.pow((d-w*1.72)/(w*.62),2));let bedRipple=.055*Math.sin(z*.19+Math.sin(x*.08))*Math.exp(-Math.pow(d/(w*1.18),2));return base+valley+shoulder+bedRipple}
 
-let terrainMode='none',terrainEdits=null,sculpting=false,waterSources=[],waterDepth=null,waterMesh=null,waterGeo=null,waterGround=null,waterEnabled=true,waterClock=0,waterSimClock=0;const WATER_N=72;
+let terrainMode='none',terrainEdits=null,sculpting=false,waterSources=[],waterDepth=null,waterMesh=null,waterGeo=null,waterGround=null,waterEnabled=true,waterReady=false,riverMask=null,riverFlowT=null,waterClock=0,waterSimClock=0;const WATER_N=72;
 function terrainHeightAt(x,z){if(!terrainFloor)return height(x,z);const a=terrainFloor.geometry.attributes.position,fx=Math.max(0,Math.min(100,(x/mapSize+.5)*100)),fz=Math.max(0,Math.min(100,(z/mapSize+.5)*100)),x0=Math.floor(fx),z0=Math.floor(fz),x1=Math.min(100,x0+1),z1=Math.min(100,z0+1),tx=fx-x0,tz=fz-z0,y00=a.getY(z0*101+x0),y10=a.getY(z0*101+x1),y01=a.getY(z1*101+x0),y11=a.getY(z1*101+x1);return (y00*(1-tx)+y10*tx)*(1-tz)+(y01*(1-tx)+y11*tx)*tz}
 function waterCell(x,z){const ix=Math.max(0,Math.min(WATER_N-1,Math.floor((x/mapSize+.5)*WATER_N))),iz=Math.max(0,Math.min(WATER_N-1,Math.floor((z/mapSize+.5)*WATER_N)));return iz*WATER_N+ix}
 function makeWater(){
- waterDepth=new Float32Array(WATER_N*WATER_N);waterGround=new Float32Array(WATER_N*WATER_N);
+ waterDepth=new Float32Array(WATER_N*WATER_N);waterGround=new Float32Array(WATER_N*WATER_N);riverMask=new Uint8Array(WATER_N*WATER_N);riverFlowT=new Float32Array(WATER_N*WATER_N);
  const step=mapSize/WATER_N;
- for(let z=0;z<WATER_N;z++)for(let x=0;x<WATER_N;x++){const i=z*WATER_N+x,wx=-mapSize/2+(x+.5)*step,wz=-mapSize/2+(z+.5)*step;waterGround[i]=terrainHeightAt(wx,wz)}
+ for(let z=0;z<WATER_N;z++)for(let x=0;x<WATER_N;x++){
+  const i=z*WATER_N+x,wx=-mapSize/2+(x+.5)*step,wz=-mapSize/2+(z+.5)*step;
+  waterGround[i]=terrainHeightAt(wx,wz);
+  if(riverCurve){const t=nearestRiverT(wx,wz),p=riverCurve.getPoint(t),d=Math.hypot(wx-p.x,wz-p.z),bank=riverHalfWidth(p.z)*.82;
+   if(d<bank){riverMask[i]=1;riverFlowT[i]=t;
+    // Ein sanftes Gefälle im hydraulischen Bett, ohne die sichtbare Landschaft zu verändern.
+    waterGround[i]-=.72*t;
+   }
+  }
+ }
  waterGeo=new THREE.BufferGeometry();
  waterMesh=new THREE.Mesh(waterGeo,new THREE.MeshStandardMaterial({color:0x397d82,roughness:.24,metalness:.015,transparent:false,side:THREE.DoubleSide}));
  waterMesh.receiveShadow=true;waterGroup.add(waterMesh);waterMesh.visible=false;
 }
 function seedRiverWater(){
- if(!waterDepth||!riverCurve)return;
+ if(!waterDepth||!riverCurve||!riverMask)return;
+ waterDepth.fill(0);waterSources=[];
+ const p=riverCurve.getPoint(.015);
+ waterSources.push({x:p.x,z:p.z,rate:.035,automatic:true});
  const step=mapSize/WATER_N;
- for(let n=0;n<=420;n++){
-  const t=n/420,p=riverCurve.getPoint(t),w=riverHalfWidth(p.z)*1.15;
-  const minX=Math.max(0,Math.floor((p.x-w+mapSize/2)/step)),maxX=Math.min(WATER_N-1,Math.ceil((p.x+w+mapSize/2)/step));
-  const minZ=Math.max(0,Math.floor((p.z-w+mapSize/2)/step)),maxZ=Math.min(WATER_N-1,Math.ceil((p.z+w+mapSize/2)/step));
-  for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){const wx=-mapSize/2+(x+.5)*step,wz=-mapSize/2+(z+.5)*step,d=Math.hypot(wx-p.x,wz-p.z);if(d<w)waterDepth[z*WATER_N+x]=Math.max(waterDepth[z*WATER_N+x],.62*(1-d/w*.22))}
+ for(let z=0;z<WATER_N;z++)for(let x=0;x<WATER_N;x++){
+  const i=z*WATER_N+x;if(!riverMask[i])continue;
+  const t=riverFlowT[i];if(t<.055){const wx=-mapSize/2+(x+.5)*step,wz=-mapSize/2+(z+.5)*step,d=Math.hypot(wx-p.x,wz-p.z);if(d<riverHalfWidth(p.z)*.8)waterDepth[i]=Math.max(0,.12*(1-d/(riverHalfWidth(p.z)*.8)))}
  }
- updateWater();
+ sourceMarkers();updateWater();
 }
 function updateWater(){
  if(!waterDepth||!waterGeo)return;
@@ -330,23 +340,27 @@ function setRiverDam(x,z,knownT=null,notify=true){if(riverDam){if(notify)toast('
 function removeRiverDam(){if(!riverDam){toast('Kein Staudamm vorhanden');return}damGroup.remove(riverDam.group);riverDam.group.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose()});riverDam=null;updateDamWater();toast('Staudamm entfernt · der Fluss fließt wieder frei')}
 
 function simulateWater(dt){
- if(!waterEnabled||!waterDepth||!waterGround)return;
+ if(!waterReady||!waterEnabled||!waterDepth||!waterGround||!riverMask)return;
  waterSimClock+=dt;
- if(waterSimClock>=.045){
-  const stepDt=Math.min(.09,waterSimClock);waterSimClock=0;
+ if(waterSimClock>=.06){
+  const stepDt=Math.min(.12,waterSimClock);waterSimClock=0;
   const delta=new Float32Array(WATER_N*WATER_N);
-  for(const q of waterSources){const i=waterCell(q.x,q.z);waterDepth[i]=Math.min(4.5,waterDepth[i]+q.rate*stepDt)}
+  for(const q of waterSources){const i=waterCell(q.x,q.z);if(riverMask[i])waterDepth[i]=Math.min(1.05,waterDepth[i]+q.rate*stepDt)}
+  // Jede Zellkante wird nur einmal berechnet; das hält die Wassermenge stabil und verhindert explosionsartiges Verteilen.
   for(let z=0;z<WATER_N;z++)for(let x=0;x<WATER_N;x++){
-   const i=z*WATER_N+x,depth=waterDepth[i];if(depth<.012)continue;
-   const headHere=waterGround[i]+depth;
-   if(x+1<WATER_N){const j=i+1,dh=headHere-(waterGround[j]+waterDepth[j]);if(dh>.008){const f=Math.min(depth*.13,dh*.24)*stepDt*3.2;delta[i]-=f;delta[j]+=f}}
-   if(z+1<WATER_N){const j=i+WATER_N,dh=headHere-(waterGround[j]+waterDepth[j]);if(dh>.008){const f=Math.min(depth*.13,dh*.24)*stepDt*3.2;delta[i]-=f;delta[j]+=f}}
-   if(x>0){const j=i-1,dh=headHere-(waterGround[j]+waterDepth[j]);if(dh>.008){const f=Math.min(depth*.13,dh*.24)*stepDt*3.2;delta[i]-=f;delta[j]+=f}}
-   if(z>0){const j=i-WATER_N,dh=headHere-(waterGround[j]+waterDepth[j]);if(dh>.008){const f=Math.min(depth*.13,dh*.24)*stepDt*3.2;delta[i]-=f;delta[j]+=f}}
+   const i=z*WATER_N+x;if(!riverMask[i])continue;
+   const depth=waterDepth[i];if(depth<.008)continue;
+   const head=waterGround[i]+depth;
+   for(const j of [x+1<WATER_N?i+1:-1,z+1<WATER_N?i+WATER_N:-1]){
+    if(j<0||!riverMask[j])continue;
+    const dh=head-(waterGround[j]+waterDepth[j]);if(dh<=.012)continue;
+    const transfer=Math.min(depth*.16,dh*.18)*stepDt*2.1;
+    if(transfer>0){delta[i]-=transfer;delta[j]+=transfer}
+   }
   }
-  for(let i=0;i<waterDepth.length;i++)waterDepth[i]=Math.max(0,Math.min(5.5,waterDepth[i]+delta[i]));
+  for(let i=0;i<waterDepth.length;i++)if(riverMask[i])waterDepth[i]=Math.max(0,Math.min(1.2,waterDepth[i]+delta[i]));
  }
- waterClock+=dt;if(waterClock>.18){waterClock=0;updateWater()}
+ waterClock+=dt;if(waterClock>.16){waterClock=0;updateWater()}
 }
 function sculptAt(point){if(!terrainFloor||!terrainEdits)return;const radius=+document.querySelector('#tSize').value,power=+document.querySelector('#tPower').value/100*.24,a=terrainFloor.geometry.attributes.position,minX=Math.max(0,Math.floor((point.x-radius)/mapSize*100+50)),maxX=Math.min(100,Math.ceil((point.x+radius)/mapSize*100+50)),minZ=Math.max(0,Math.floor((point.z-radius)/mapSize*100+50)),maxZ=Math.min(100,Math.ceil((point.z+radius)/mapSize*100+50)),avg=[];if(terrainMode==='smooth'){for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){let sum=0,n=0;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){let xx=x+dx,zz=z+dz;if(xx>=0&&xx<=100&&zz>=0&&zz<=100){sum+=a.getY(zz*101+xx);n++}}avg.push(sum/n)}}let k=0;for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){const i=z*101+x,wx=a.getX(i),wz=a.getZ(i),d=Math.hypot(wx-point.x,wz-point.z),f=Math.pow(Math.max(0,1-d/radius),2);if(d<=radius){let y=a.getY(i);if(terrainMode==='up')y+=power*f;else if(terrainMode==='down')y-=power*f;else y+=(avg[k]-y)*Math.min(.22,power*f);a.setY(i,y);terrainEdits[i]=y-height(wx,wz)}k++}a.needsUpdate=true;terrainFloor.geometry.computeVertexNormals();if(waterGround){const step=mapSize/WATER_N;for(let wz=0;wz<WATER_N;wz++)for(let wx=0;wx<WATER_N;wx++){const wi=wz*WATER_N+wx;waterGround[wi]=terrainHeightAt(-mapSize/2+(wx+.5)*step,-mapSize/2+(wz+.5)*step)}}for(const o of placed)o.position.y=terrainHeightAt(o.position.x,o.position.z);updateWater();updateDamWater()}
 function setTerrainMode(m){terrainMode=m;for(const id of ['tOff','tUp','tDown','tSmooth','tSpring','tRemoveSpring','tDam','tRemoveDam'])document.getElementById(id).classList.remove('active');const map={none:'tOff',up:'tUp',down:'tDown',smooth:'tSmooth',spring:'tSpring',remove:'tRemoveSpring',dam:'tDam',removeDam:'tRemoveDam'};document.getElementById(map[m]).classList.add('active');document.getElementById('tHint').textContent=({none:'Landschaftswerkzeuge aus.',up:'Auf der Karte ziehen, um Hügel aufzubauen.',down:'Auf der Karte ziehen, um Gelände abzusenken.',smooth:'Über Unebenheiten ziehen, um sie zu glätten.',spring:'Auf die Karte tippen, um eine langsam sprudelnde Quelle zu setzen.',remove:'Auf eine Quelle tippen, um sie zu entfernen.',dam:'Auf den Fluss tippen, um quer darüber einen Staudamm zu bauen.',removeDam:'Tippen, um den vorhandenen Staudamm abzubauen.'})[m]}
@@ -405,11 +419,11 @@ function createMapEdges(size){
  underside.rotation.x=-Math.PI/2;underside.position.y=bottom;underside.receiveShadow=true;edgeGroup.add(underside);
  terrain.add(edgeGroup);
 }
-function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);clearGroup(waterGroup);clearGroup(sourceGroup);clearGroup(damGroup);placed=[];selected=null;waterSources=[];riverDam=null;riverWaterMesh=null;riverWaterBase=null;riverVolumeMesh=null;riverVolumeBase=null;terrainEdits=new Float32Array(101*101);let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();terrainFloor=new THREE.Mesh(geo,mats.soil);terrainFloor.receiveShadow=true;terrain.add(terrainFloor);createMapEdges(mapSize);gridObject=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);gridObject.position.y=.04;gridObject.material.transparent=true;gridObject.material.opacity=.13;gridObject.visible=gridVisible;terrain.add(gridObject);createRiver(mapSize);
+function generate(seed){currentSeed=seed||'1';rng=randomSeed(currentSeed);mapSize=+document.querySelector('#size').value;clearGroup(terrain);clearGroup(nature);clearGroup(riverGroup);clearGroup(buildings);clearGroup(waterGroup);clearGroup(sourceGroup);clearGroup(damGroup);placed=[];selected=null;waterReady=false;waterSources=[];riverMask=null;riverFlowT=null;riverDam=null;riverWaterMesh=null;riverWaterBase=null;riverVolumeMesh=null;riverVolumeBase=null;terrainEdits=new Float32Array(101*101);let geo=new THREE.PlaneGeometry(mapSize,mapSize,100,100);geo.rotateX(-Math.PI/2);let p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));geo.computeVertexNormals();terrainFloor=new THREE.Mesh(geo,mats.soil);terrainFloor.receiveShadow=true;terrain.add(terrainFloor);createMapEdges(mapSize);gridObject=new THREE.GridHelper(mapSize,Math.round(mapSize/3),0x63765d,0x849078);gridObject.position.y=.04;gridObject.material.transparent=true;gridObject.material.opacity=.13;gridObject.visible=gridVisible;terrain.add(gridObject);createRiver(mapSize);
 let half=mapSize*.48;for(let i=0;i<Math.floor(mapSize*.48);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.16&&Math.abs(z)<mapSize*.19)continue;addGrass(x,z,.4+rng()*.7)}
 for(let i=0;i<Math.floor(mapSize*.19);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.19&&Math.abs(z)<mapSize*.22)continue;addNatureRock(x,z,.6+rng()*1.8)}
 for(let i=0;i<Math.floor(mapSize*.12);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.22&&Math.abs(z)<mapSize*.24)continue;addTree(x,z,.65+rng()*.65)}
-makeWater();seedRiverWater();controls.target.set(0,0,0);camera.position.set(mapSize*.34,mapSize*.3,mapSize*.4);controls.update();document.querySelector('#mapinfo').textContent=(mapSize===90?'Klein':mapSize===140?'Mittel':'Groß')+' · Seed '+currentSeed;document.querySelector('#bottomSeed').textContent=currentSeed;updateUI();toast('Neue Karte mit Seed '+currentSeed+' erstellt')}
+makeWater();waterReady=false;controls.target.set(0,0,0);camera.position.set(mapSize*.34,mapSize*.3,mapSize*.4);controls.update();document.querySelector('#mapinfo').textContent=(mapSize===90?'Klein':mapSize===140?'Mittel':'Groß')+' · Seed '+currentSeed;document.querySelector('#bottomSeed').textContent=currentSeed;seedRiverWater();waterReady=true;updateUI();toast('Neue Karte mit Seed '+currentSeed+' erstellt')}
 
 document.querySelectorAll('#topNav [data-screen]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-'+b.dataset.screen).classList.add('visible');if(b.dataset.screen==='build'||b.dataset.screen==='map')document.querySelector('#legacyControls').classList.add('visible');else document.querySelector('#legacyControls').classList.remove('visible')});
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>document.querySelector('#topNav [data-screen="'+b.dataset.goto+'"]').click());
