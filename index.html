@@ -130,7 +130,7 @@ button:hover,button.active{background:#18271c;border-color:#6ecb83;color:#a8efb5
 #interfaceToggle{position:fixed;z-index:20;right:10px;top:10px;width:38px;height:38px;padding:0;border-radius:11px;background:#102017eF;border:1px solid #6d9d78;color:#b8efc2;font-size:18px;box-shadow:0 4px 16px #0008}
 #panelHandle{position:absolute;z-index:12;top:0;left:50%;transform:translateX(-50%);width:74px;height:20px;border:1px solid #45614b;border-top:0;border-radius:0 0 12px 12px;background:#0b130e;color:#a8dcb2;display:flex;align-items:center;justify-content:center;font-size:12px;touch-action:pan-y;cursor:pointer}
 #plantOverlay,#rightDock{transition:transform .28s ease,opacity .28s ease}
-body.panels-tucked #plantOverlay,body.panels-tucked #rightDock{transform:translateY(-160%);opacity:0;pointer-events:none}
+body.panels-tucked #plantOverlay,body.panels-tucked #rightDock,body.panels-tucked #processStrip{transform:translateY(-160%);opacity:0;pointer-events:none}
 body.ui-hidden header,body.ui-hidden #layout>aside,body.ui-hidden #status,body.ui-hidden #help,body.ui-hidden #plantOverlay,body.ui-hidden #rightDock,body.ui-hidden #processStrip,body.ui-hidden #panelHandle{display:none!important}
 body.ui-hidden #layout{height:100dvh!important}
 body.ui-hidden #interfaceToggle{top:8px;right:8px}
