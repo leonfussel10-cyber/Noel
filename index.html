@@ -41,11 +41,36 @@ aside{background:linear-gradient(180deg,#172723,#101b19);border-right:1px solid 
 .screenHeading{font-size:11px;color:#d8fff5;letter-spacing:1.3px;text-transform:uppercase;margin:4px 0 8px}
 @media(max-width:700px){#layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:238px;padding:6px}#sideNav{grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:5px}#sideNav button{padding:6px 4px;font-size:9px}#sideNav button span{font-size:7px}.uiScreen{max-height:165px;overflow:auto}.displayGrid{grid-template-columns:repeat(4,1fr)}.readout{padding:5px}.readout strong{font-size:14px}.digitalTree{grid-template-columns:repeat(3,1fr)}.techCard{min-height:84px;padding:6px}.techCard h3{font-size:8px}.techCard p{font-size:8px}.sec{margin:7px 0 4px}#help{font-size:9px}}
 
+
+/* Graphical control-room artwork */
+header{position:relative}
+header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#50d9c8 22%,#50d9c8 78%,transparent);opacity:.55}
+#headerStatus{display:flex;align-items:center;gap:7px;color:#8ce9d9;font:9px ui-monospace,monospace;letter-spacing:1px;white-space:nowrap}
+#headerStatus i{width:7px;height:7px;border-radius:50%;background:#56e0c8;box-shadow:0 0 9px #56e0c8}
+#headerStatus span{color:#8aa69d}
+#screen-overview{position:relative}
+.plantSchematic{height:104px;position:relative;overflow:hidden;border:1px solid #3c7065;background:radial-gradient(ellipse at 50% 50%,#21433b 0%,#12231f 75%);margin:7px 0;padding:5px}
+.plantSchematic:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 96%,#4ecfc01a 97%),linear-gradient(90deg,transparent 96%,#4ecfc01a 97%);background-size:18px 18px;opacity:.5}
+.plantSchematic svg{position:relative;width:100%;height:100%;display:block}
+.schematicLabel{position:absolute;bottom:5px;left:8px;color:#7eb9ad;font:8px ui-monospace,monospace;letter-spacing:1px}
+.schematicPulse{stroke-dasharray:5 6;animation:flowdash 2.4s linear infinite}
+@keyframes flowdash{to{stroke-dashoffset:-44}}
+.readout{position:relative;overflow:hidden}
+.readout:after{content:"";position:absolute;right:7px;top:7px;width:22px;height:22px;border:1px solid #3d7268;border-radius:50%;opacity:.5}
+.readout:before{content:"";position:absolute;right:17px;top:11px;width:2px;height:8px;background:#60dccc;transform-origin:bottom;transform:rotate(32deg);opacity:.8}
+.techCard{padding-left:34px}
+.techIcon{position:absolute;left:8px;top:12px;width:19px;height:19px;color:#63dccc;opacity:.9}
+.techIcon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+.techCard .techState{border-top:1px solid #31574e;padding-top:6px}
+.techCard .techProgress{height:3px;background:#0b1714;margin-top:5px}
+.techCard .techProgress i{display:block;height:100%;width:35%;background:linear-gradient(90deg,#2c8e80,#6ff4df);box-shadow:0 0 6px #59d8ce}
+.sideBrand{color:#7ee5d5;font:9px ui-monospace,monospace;letter-spacing:2px;margin:3px 0 7px;padding:4px 5px;border-left:2px solid #59d8ce;background:#1a302b}
+@media(max-width:700px){#headerStatus{display:none}.plantSchematic{height:78px;margin:5px 0}.techCard{padding-left:27px}.techIcon{width:15px;height:15px;left:6px;top:8px}.sideBrand{display:none}}
 </style></head><body>
-<header><div><h1>⚙ Kraftwerk Sandbox · 3D</h1><span class="muted">Prototyp · prozedurale Welt</span></div><div class="row"><button id="save">Speichern</button><button id="reset">Neu</button></div></header>
+<header><div><h1>⚙ Kraftwerk Sandbox · 3D</h1><span class="muted">PROTOTYP · INDUSTRIAL CONTROL SYSTEM</span></div><div id="headerStatus"><i></i> SYSTEM ONLINE <span>│ SANDBOX 01</span></div><div class="row"><button id="save">Speichern</button><button id="reset">Neu</button></div></header>
 <div id="layout"><aside>
 
-<nav id="sideNav">
+<div class="sideBrand">NPP / CONTROL NETWORK　·　01</div><nav id="sideNav">
 <button class="active" data-screen="overview">▦ Übersicht<span>ANLAGENLEITSTAND</span></button>
 <button data-screen="build">⌖ Bauen<span>GEBÄUDE & WERKZEUGE</span></button>
 <button data-screen="research">▤ Forschung<span>TECHNOLOGIEBAUM</span></button>
@@ -55,6 +80,7 @@ aside{background:linear-gradient(180deg,#172723,#101b19);border-right:1px solid 
 </nav>
 <section class="uiScreen visible" id="screen-overview">
 <div class="screenHeading">Zentraler Anlagenleitstand</div>
+<div class="plantSchematic"><svg viewBox="0 0 600 130" role="img" aria-label="Schematische Anlagenübersicht"><defs><linearGradient id="pipeGlow" x1="0" x2="1"><stop stop-color="#348f82"/><stop offset="1" stop-color="#80f2df"/></linearGradient></defs><g fill="#203d36" stroke="#62cfc0" stroke-width="1.5"><rect x="28" y="46" width="92" height="49"/><rect x="180" y="35" width="110" height="60"/><rect x="354" y="51" width="92" height="44"/><path d="M488 95V47h50v48z"/><path d="M504 47V27h18v20"/></g><g fill="#9cf4e6" font-size="10" font-family="monospace" text-anchor="middle"><text x="74" y="67">REACTOR</text><text x="74" y="82">MODULE</text><text x="235" y="60">TURBINE</text><text x="235" y="75">HALL</text><text x="400" y="70">COOLING</text><text x="513" y="76">GRID</text></g><g fill="none" stroke="url(#pipeGlow)" stroke-width="3" stroke-linecap="round"><path class="schematicPulse" d="M120 70H180M290 70H354M446 70H488"/><path d="M74 46V23H235V35M235 95V112H400V95"/></g><g fill="#65e8d5"><circle cx="150" cy="70" r="3"/><circle cx="322" cy="70" r="3"/><circle cx="467" cy="70" r="3"/></g><g fill="#739e92" font-size="8" font-family="monospace"><text x="28" y="15">PLANT FLOW / OVERVIEW</text><text x="490" y="116">STATUS: STANDBY</text></g></svg><span class="schematicLabel">SCHEMATISCHE ANLAGENSTRUKTUR · NICHT MASSSTABSGETREU</span></div>
 <div class="displayGrid">
 <div class="readout"><small>Elektrische Leistung</small><strong id="dashPower">000 MW</strong><em>Simulierter Netzstatus</em></div>
 <div class="readout"><small>Thermischer Status</small><strong id="dashHeat">00 %</strong><em>Abstrakter Wärmeindex</em></div>
@@ -62,7 +88,7 @@ aside{background:linear-gradient(180deg,#172723,#101b19);border-right:1px solid 
 <div class="readout"><small>Gebäude im Areal</small><strong id="dashCount">00</strong><em>Aktuelle Bauobjekte</em></div>
 </div>
 <div class="sec">Systemmeldungen</div>
-<div class="panel"><div id="systemMessage" class="muted">STANDBY · Anlage bereit für den Ausbau.</div><div class="meter"><i id="systemMeter"></i></div></div>
+<div class="panel"><div id="systemMessage" class="muted">STANDBY · Anlage bereit für den Ausbau.</div><div class="meter"><i id="systemMeter"></i></div><div class="techProgress"><i style="width:100%"></i></div><div class="techProgress"><i style="width:65%"></i></div><div class="techProgress"><i style="width:45%"></i></div><div class="techProgress"><i style="width:0%"></i></div><div class="techProgress"><i style="width:0%"></i></div><div class="techProgress"><i style="width:0%"></i></div></div>
 <div class="sec">Schnellzugriff</div>
 <div class="grid"><button data-goto="build">Baueditor öffnen</button><button data-goto="research">Forschung öffnen</button></div>
 </section>
@@ -74,12 +100,12 @@ aside{background:linear-gradient(180deg,#172723,#101b19);border-right:1px solid 
 <div class="screenHeading">Technologie- und Forschungsübersicht</div>
 <div class="muted" style="margin-bottom:7px">Digitale Systemtafeln · Forschungsstufen werden im Prototyp als Vorschau angezeigt.</div>
 <div class="digitalTree">
-<div class="techCard"><h3>Grundlagen der Anlage</h3><p>Gebäudeplanung, Infrastruktur und Anlagenübersicht.</p><div class="techState"><i class="lamp"></i> BASISSTUFE</div></div>
-<div class="techCard"><h3>Energieverteilung</h3><p>Netzstruktur und elektrische Versorgung.</p><div class="techState"><i class="lamp"></i> VERFÜGBAR</div></div>
-<div class="techCard"><h3>Kühltechnik</h3><p>Abstrakte Kühlkreisläufe und Statusüberwachung.</p><div class="techState"><i class="lamp"></i> VERFÜGBAR</div></div>
-<div class="techCard locked"><h3>Automatisierung</h3><p>Erweiterte Überwachung und Anlagensteuerung.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
-<div class="techCard locked"><h3>Messsysteme</h3><p>Messstationen und fiktive Umgebungsanzeigen.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
-<div class="techCard locked"><h3>Personal & Logistik</h3><p>Organisation, Wege und Betriebsabläufe.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
+<div class="techCard"><div class="techIcon"><svg viewBox="0 0 24 24"><path d="M12 2v20M4 6h16M4 18h16M7 6l5 6 5-6M7 18l5-6 5 6"/></svg></div><h3>Grundlagen der Anlage</h3><p>Gebäudeplanung, Infrastruktur und Anlagenübersicht.</p><div class="techState"><i class="lamp"></i> BASISSTUFE</div></div>
+<div class="techCard"><div class="techIcon"><svg viewBox="0 0 24 24"><path d="M3 12h18M6 8l6-5 6 5M6 16l6 5 6-5"/><circle cx="12" cy="12" r="3"/></svg></div><h3>Energieverteilung</h3><p>Netzstruktur und elektrische Versorgung.</p><div class="techState"><i class="lamp"></i> VERFÜGBAR</div></div>
+<div class="techCard"><div class="techIcon"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-5 8 5v12zM8 20v-6h8v6M8 9h.01M16 9h.01"/></svg></div><h3>Kühltechnik</h3><p>Abstrakte Kühlkreisläufe und Statusüberwachung.</p><div class="techState"><i class="lamp"></i> VERFÜGBAR</div></div>
+<div class="techCard locked"><div class="techIcon"><svg viewBox="0 0 24 24"><path d="M12 2v20M5 6h14M5 18h14M7 6l5 5 5-5M7 18l5-5 5 5"/></svg></div><h3>Automatisierung</h3><p>Erweiterte Überwachung und Anlagensteuerung.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
+<div class="techCard locked"><div class="techIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l5 3M4 12h3M17 12h3"/></svg></div><h3>Messsysteme</h3><p>Messstationen und fiktive Umgebungsanzeigen.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
+<div class="techCard locked"><div class="techIcon"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/></svg></div><h3>Personal & Logistik</h3><p>Organisation, Wege und Betriebsabläufe.</p><div class="techState"><i class="lamp"></i> GESPERRT</div></div>
 </div>
 </section>
 <section class="uiScreen" id="screen-systems">
