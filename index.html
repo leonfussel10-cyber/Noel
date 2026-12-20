@@ -298,7 +298,7 @@ function seedRiverWater(){
 function updateWater(){
  if(!waterDepth||!waterGeo)return;
  const step=mapSize/WATER_N,positions=[],indices=[];let wet=0;
- const surface=(x,z)=>{let sum=0,n=0;for(let dz=-1;dz<=0;dz++)for(let dx=-1;dx<=0;dx++){const xx=x+dx,zz=z+dz;if(xx>=0&&zz>=0&&xx<WATER_N&&zz<WATER_N){const i=zz*WATER_N+xx;if(waterDepth[i]>.025){sum+=waterGround[i]+waterDepth[i];n++}}}return n?sum/n:-8};
+ const surface=(x,z)=>{let sum=0,vx=0,vz=0,n=0;for(let dz=-1;dz<=0;dz++)for(let dx=-1;dx<=0;dx++){const xx=x+dx,zz=z+dz;if(xx>=0&&zz>=0&&xx<WATER_N&&zz<WATER_N){const i=zz*WATER_N+xx;if(waterDepth[i]>.025){sum+=waterGround[i]+waterDepth[i];vx+=waterVelX?.[i]||0;vz+=waterVelZ?.[i]||0;n++}}}if(!n)return -8;const speed=Math.min(1,Math.hypot(vx,vz)/n*2.2),wave=.012*Math.sin(waterWaveTime*3.1+(x+z)*.72)*speed;return sum/n+wave};
  const addQuad=(v)=>{const b=positions.length/3;positions.push(...v);indices.push(b,b+1,b+2,b,b+2,b+3)};
  for(let z=0;z<WATER_N;z++)for(let x=0;x<WATER_N;x++){
   const i=z*WATER_N+x,d=waterDepth[i];if(d<=.025)continue;wet++;
