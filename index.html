@@ -262,7 +262,7 @@ function riverCenterX(z){let i=((z/riverWorldSize+.48)/.96)*17;return riverSide*
 function riverHalfWidth(z){let t=Math.max(0,Math.min(1,(z/riverWorldSize+.48)/.96));return riverWorldSize*(.012+.014*t)}
 function height(x,z){let base=.42*Math.sin(x*.055)+.32*Math.cos(z*.052)+.18*Math.sin((x+z)*.035);let d=Math.abs(x-riverCenterX(z)),w=riverHalfWidth(z),r=d/(w*1.42);let valley=-1.85*Math.exp(-Math.pow(r,4));let shoulder=.20*Math.exp(-Math.pow((d-w*1.72)/(w*.62),2));let bedRipple=.055*Math.sin(z*.19+Math.sin(x*.08))*Math.exp(-Math.pow(d/(w*1.18),2));return base+valley+shoulder+bedRipple}
 
-let terrainMode='none',terrainEdits=null,sculpting=false,waterSources=[],waterDepth=null,waterMesh=null,waterGeo=null,waterGround=null,waterBedOffset=null,waterVelX=null,waterVelZ=null,waterEnabled=true,waterReady=false,riverMask=null,riverFlowT=null,waterDelta=null,sourceStrengthLevel=1,selectedSourceIndex=-1,waterClock=0,waterSimClock=0,waterWaveTime=0;const WATER_N=72;
+let terrainMode='none',terrainEdits=null,sculpting=false,waterSources=[],waterDepth=null,waterMesh=null,waterGeo=null,waterGround=null,waterBedOffset=null,waterVelX=null,waterVelZ=null,waterEnabled=true,waterReady=false,riverMask=null,riverFlowT=null,waterDelta=null,waterConnected=null,waterConnectClock=0,sourceStrengthLevel=1,selectedSourceIndex=-1,waterClock=0,waterSimClock=0,waterWaveTime=0;const WATER_N=72;
 function terrainHeightAt(x,z){if(!terrainFloor)return height(x,z);const a=terrainFloor.geometry.attributes.position,fx=Math.max(0,Math.min(100,(x/mapSize+.5)*100)),fz=Math.max(0,Math.min(100,(z/mapSize+.5)*100)),x0=Math.floor(fx),z0=Math.floor(fz),x1=Math.min(100,x0+1),z1=Math.min(100,z0+1),tx=fx-x0,tz=fz-z0,y00=a.getY(z0*101+x0),y10=a.getY(z0*101+x1),y01=a.getY(z1*101+x0),y11=a.getY(z1*101+x1);return (y00*(1-tx)+y10*tx)*(1-tz)+(y01*(1-tx)+y11*tx)*tz}
 function waterCell(x,z){const ix=Math.max(0,Math.min(WATER_N-1,Math.floor((x/mapSize+.5)*WATER_N))),iz=Math.max(0,Math.min(WATER_N-1,Math.floor((z/mapSize+.5)*WATER_N)));return iz*WATER_N+ix}
 function nearestWetCell(x,z){return waterDepth?waterCell(x,z):-1}
@@ -376,7 +376,9 @@ function removeRiverDam(){if(!riverDam){toast('Kein Staudamm vorhanden');return}
 
 function simulateWater(dt,realDt=dt){
  if(!waterReady||!waterEnabled||!waterDepth||!waterGround)return;
- waterSimClock+=dt;waterWaveTime+=dt;const fixedStep=.035;let steps=0;
+ waterSimClock+=dt;waterWaveTime+=dt;waterConnectClock+=dt;const fixedStep=.035;let steps=0;
+ if(!waterConnected||waterConnected.length!==waterDepth.length)waterConnected=new Uint8Array(waterDepth.length);
+ if(waterConnectClock>=.35){waterConnectClock=0;waterConnected.fill(0);const queue=new Int32Array(waterDepth.length);let qh=0,qt=0;for(const src of waterSources){const si=waterCell(src.x,src.z);if(waterDepth[si]>.002&&!waterConnected[si]){waterConnected[si]=1;queue[qt++]=si}}while(qh<qt){const i=queue[qh++],x=i%WATER_N,z=(i/WATER_N)|0;for(const j of [x>0?i-1:-1,x+1<WATER_N?i+1:-1,z>0?i-WATER_N:-1,z+1<WATER_N?i+WATER_N:-1])if(j>=0&&!waterConnected[j]&&waterDepth[j]>.002){waterConnected[j]=1;queue[qt++]=j}}}
  while(waterSimClock>=fixedStep&&steps<10){
   const h=fixedStep;waterSimClock-=h;steps++;waterDelta.fill(0);
   for(const q of waterSources){const i=waterCell(q.x,q.z);q.cell=i;waterDepth[i]=Math.min(1.8,waterDepth[i]+q.rate*h)}
@@ -404,6 +406,8 @@ function simulateWater(dt,realDt=dt){
   }
   for(let i=0;i<waterDepth.length;i++){
    waterDepth[i]=Math.max(0,Math.min(1.8,waterDepth[i]+waterDelta[i]));
+   // Isolierte Pfützen ohne hydraulische Verbindung zu einer Quelle verdunsten schneller.
+   if(!waterConnected[i]&&waterDepth[i]>.0)waterDepth[i]=Math.max(0,waterDepth[i]-.0028*h);
    waterVelX[i]*=.94;waterVelZ[i]*=.94;
   }
  }
