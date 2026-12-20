@@ -61,5 +61,5 @@ canvas.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-p
 document.querySelector('#save').onclick=()=>{localStorage.setItem('plant3dSave',JSON.stringify({seed:currentSeed,size:mapSize,objects:placed.map(o=>({kind:o.userData.kind,x:o.position.x,z:o.position.z,rotation:o.rotation.y}))}));toast('Bauplan lokal gespeichert')};
 document.querySelector('#reset').onclick=()=>{placed.forEach(o=>buildings.remove(o));placed=[];selected=null;updateUI();toast('Gebäude entfernt')};
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
-generate('STAR-01');let lastFrame=0;function animate(now){requestAnimationFrame(animate);let dt=Math.min(.05,(now-lastFrame)/1000||0);lastFrame=now;flowTexture.offset.x+=dt*.22;controls.update();renderer.render(scene,camera)}animate(0);
+generate('STAR-01');let lastFrame=0;function animate(now){requestAnimationFrame(animate);let dt=Math.min(.05,(now-lastFrame)/1000||0);lastFrame=now;flowTexture.offset.x+=dt*.22; // animiert die Linien entlang des Flusslaufscontrols.update();renderer.render(scene,camera)}animate(0);
 </script></body></html>
