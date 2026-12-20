@@ -185,6 +185,20 @@ body.build-editor-active #blueprintGrid{display:block}
 body.blueprint-view main{background:#416b9e}
 body.blueprint-view #view{filter:saturate(.58) contrast(1.05)}
 @media(max-width:600px){#buildViewBar{top:7px;gap:3px;padding:5px;max-width:calc(100% - 14px)}#buildViewBar .viewLabel{display:none}#buildViewBar button{padding:9px 10px;font-size:9px}}
+
+/* Isolierter Wand-fuer-Wand-Konstruktionsraum */
+body.build-editor-active #layout{grid-template-columns:1fr!important}
+body.build-editor-active #layout>aside{display:none!important}
+body.build-editor-active #legacyControls,body.build-editor-active #plantOverlay,body.build-editor-active #rightDock,body.build-editor-active #processStrip,body.build-editor-active #status,body.build-editor-active #help{display:none!important}
+body.build-editor-active .buildHero,body.build-editor-active .buildPalette,body.build-editor-active .buildSectionHead,body.build-editor-active #screen-build>.settingCard,body.build-editor-active .buildToolGrid,body.build-editor-active #screen-build>.row{display:none!important}
+body.build-editor-active #screen-build{position:fixed;z-index:20;left:8px;right:8px;top:76px;max-width:480px;background:#142b49ed;border:1px solid #8eafd7;padding:8px;display:block;max-height:calc(100dvh - 90px);overflow:auto}
+body.build-editor-active #screen-build .screenHeading{color:#d8eaff;font:11px ui-monospace,monospace}
+#wallOnlyTools{display:none;gap:6px;flex-wrap:wrap;margin-top:8px}
+body.build-editor-active #wallOnlyTools{display:flex}
+#wallOnlyTools button{background:#294b78;border:1px solid #779bc7;color:#e5f1ff;padding:10px;font-size:10px}
+#wallOnlyTools button.active{background:#d5e6fa;color:#17365e}
+#wallOnlyTools small{width:100%;color:#d2e3f8;font:10px ui-monospace,monospace}
+body.build-editor-active #buildViewBar{top:12px}
 </style></head><body>
 <header><button id="headerFold" type="button" aria-label="Obere Leiste einklappen oder ausklappen" title="Obere Leiste einklappen">⌃</button><div class="brand"><h1>⌬ KRAFTWERK SANDBOX</h1><span class="muted">ANLAGENLEITSTAND · SANDBOX 01</span></div><nav id="topNav"><button class="active" data-screen="overview">Übersicht</button><button data-screen="build">Bauen</button><button data-screen="research">Forschung</button><button data-screen="systems">Systeme</button><button data-screen="staff">Personal</button><button data-screen="map">Welteditor</button><button data-screen="settings">Einstellungen</button></nav><div id="speedControl" aria-label="Spielgeschwindigkeit"><button type="button" data-speed="1" class="active">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="2.5">2,5×</button><button type="button" data-speed="5">5×</button></div><div id="headerStatus"><i></i> ONLINE</div><div class="headActions"><button id="save">SPEICHERN</button><button id="reset">NEU</button></div></header>
 <button id="interfaceToggle" aria-label="Interface einblenden oder ausblenden" title="Interface ein-/ausblenden">☰</button><div id="layout"><aside>
@@ -205,7 +219,7 @@ body.blueprint-view #view{filter:saturate(.58) contrast(1.05)}
 <div class="grid"><button data-goto="build">Baueditor öffnen</button><button data-goto="research">Forschung öffnen</button></div>
 </section>
 <section class="uiScreen" id="screen-build">
-<div class="screenHeading">BAUEDITOR · 3D KONSTRUKTION</div>
+<div class="screenHeading">FREIER GEBÄUDEEDITOR · WAND FÜR WAND</div><div id="wallOnlyTools"><button id="editorWallMode">＋ Wand zeichnen</button><button id="editorUndo">↶ Letzte Wand</button><button id="editorClear">Alles löschen</button><small id="editorWallStatus">Leere Baufläche · keine Weltkarte geladen. Zeichne jede Wand einzeln mit zwei Punkten.</small></div>
 <div class="buildHero"><div><small>CONSTRUCTION WORKSPACE</small><b>Anlage gestalten</b><span>Bauteil auswählen und anschließend auf eine freie Stelle der Welt tippen.</span></div><div class="buildHeroIcon">▦</div></div>
 <div class="buildSectionHead"><b>01 / GEBÄUDEKATALOG</b><span>PLACEABLE MODULES</span></div>
 <div class="buildPalette">
@@ -282,15 +296,39 @@ const canvas=document.querySelector('#view'),renderer=new THREE.WebGLRenderer({c
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc3d5);scene.fog=null;
 const camera=new THREE.PerspectiveCamera(48,1,.1,5000);camera.position.set(44,40,52);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=-1.2;controls.zoomSpeed=1;controls.panSpeed=.8;controls.minDistance=8;controls.maxDistance=420;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,0,0);
 const normalSceneBackground=scene.background.clone();let buildViewMode='3d';
+let isolatedBuildMode=false,editorWalls=[],editorFirstPoint=null,editorWallArmed=false,editorSavedVisibility=[];
+const editorGroup=new THREE.Group();editorGroup.name='isolated-building-editor';scene.add(editorGroup);
+const editorFloor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x416b9e,side:THREE.DoubleSide}));editorFloor.rotation.x=-Math.PI/2;editorFloor.position.y=-.04;editorFloor.userData.editorFloor=true;editorGroup.add(editorFloor);
+const editorGrid=new THREE.GridHelper(200,100,0x9dbce0,0x789bc7);editorGrid.position.y=0;editorGroup.add(editorGrid);
+const editorRaycaster=new THREE.Raycaster(),editorPointer=new THREE.Vector2(),editorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function enterIsolatedEditor(){
+ if(isolatedBuildMode)return;isolatedBuildMode=true;editorSavedVisibility=scene.children.filter(o=>o!==editorGroup).map(o=>[o,o.visible]);editorSavedVisibility.forEach(([o])=>{if(!o.isLight)o.visible=false});
+ editorGroup.visible=true;scene.background.set(0x416b9e);editorWalls=[];editorFirstPoint=null;editorWallArmed=false;
+ try{const saved=localStorage.getItem('isolatedEditorWalls');if(saved){const arr=JSON.parse(saved);if(Array.isArray(arr))arr.forEach(w=>addEditorWall(w.ax,w.az,w.bx,w.bz,w.height,false))}}catch(e){}
+ setBuildView('top');document.body.classList.add('blueprint-view');document.querySelector('#editorWallMode').classList.remove('active');document.querySelector('#editorWallStatus').textContent='Leere Baufläche · keine Weltkarte geladen. Zeichne jede Wand einzeln mit zwei Punkten.';
+}
+function leaveIsolatedEditor(){if(!isolatedBuildMode)return;isolatedBuildMode=false;editorSavedVisibility.forEach(([o,v])=>o.visible=v);editorGroup.visible=false;scene.background.copy(normalSceneBackground);document.body.classList.remove('blueprint-view');}
+function addEditorWall(ax,az,bx,bz,h=3.5,save=true){
+ const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);if(len<.5)return;
+ const mat=new THREE.MeshStandardMaterial({color:0xe1eaf4,roughness:.88,metalness:.08});
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(len,h,.18),mat);mesh.position.set((ax+bx)/2,h/2,(az+bz)/2);mesh.rotation.y=-Math.atan2(dz,dx);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.editorWall=true;editorGroup.add(mesh);
+ editorWalls.push({mesh,ax,az,bx,bz,height:h});if(save)localStorage.setItem('isolatedEditorWalls',JSON.stringify(editorWalls.map(w=>({ax:w.ax,az:w.az,bx:w.bx,bz:w.bz,height:w.height}))));
+}
+function editorPointFromEvent(e){const r=canvas.getBoundingClientRect();editorPointer.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);editorRaycaster.setFromCamera(editorPointer,camera);const p=new THREE.Vector3();return editorRaycaster.ray.intersectPlane(editorPlane,p)?{x:Math.round(p.x),z:Math.round(p.z)}:null}
+function editorTap(e){if(!isolatedBuildMode||!editorWallArmed)return false;const p=editorPointFromEvent(e);if(!p)return true;if(!editorFirstPoint){editorFirstPoint=p;document.querySelector('#editorWallStatus').textContent='Erster Wandpunkt gesetzt · zweiten Punkt antippen.'}else{addEditorWall(editorFirstPoint.x,editorFirstPoint.z,p.x,p.z);editorFirstPoint=null;document.querySelector('#editorWallStatus').textContent='Wand erstellt · nächste Wand kann gezeichnet werden.'}return true}
+document.querySelector('#editorWallMode').addEventListener('click',()=>{editorWallArmed=!editorWallArmed;editorFirstPoint=null;document.querySelector('#editorWallMode').classList.toggle('active',editorWallArmed);document.querySelector('#editorWallStatus').textContent=editorWallArmed?'Wandmodus aktiv · zwei Punkte auf der freien Fläche antippen.':'Wandmodus beendet.'});
+document.querySelector('#editorUndo').addEventListener('click',()=>{const w=editorWalls.pop();if(w){editorGroup.remove(w.mesh);w.mesh.geometry.dispose();w.mesh.material.dispose();localStorage.setItem('isolatedEditorWalls',JSON.stringify(editorWalls.map(q=>({ax:q.ax,az:q.az,bx:q.bx,bz:q.bz,height:q.height}))));document.querySelector('#editorWallStatus').textContent='Letzte Wand entfernt.'}});
+document.querySelector('#editorClear').addEventListener('click',()=>{editorWalls.forEach(w=>{editorGroup.remove(w.mesh);w.mesh.geometry.dispose();w.mesh.material.dispose()});editorWalls=[];editorFirstPoint=null;localStorage.removeItem('isolatedEditorWalls');document.querySelector('#editorWallStatus').textContent='Baufläche geleert.'});
+
 function setBuildView(mode){
- buildViewMode=mode;const target=controls.target.clone(),span=Math.max(70,mapSize*.72);
+ buildViewMode=mode;const target=controls.target.clone(),span=90;
  scene.background.copy(mode==='3d'?normalSceneBackground:new THREE.Color(0x416b9e));
  document.body.classList.toggle('blueprint-view',mode!=='3d');
  document.querySelectorAll('[data-build-view]').forEach(b=>b.classList.toggle('active',b.dataset.buildView===mode));
- if(mode==='top'){camera.position.set(target.x,span*1.35,target.z+.01);controls.maxPolarAngle=Math.PI*.5-.001}
- else if(mode==='side'){camera.position.set(target.x,target.y+span*.28,target.z+span*1.25);controls.maxPolarAngle=Math.PI*.49}
- else{camera.position.set(target.x+mapSize*.34,target.y+mapSize*.3,target.z+mapSize*.4);controls.maxPolarAngle=Math.PI*.49}
- controls.update();
+ if(mode==='top'){camera.position.set(0,span*1.35,0.01);controls.maxPolarAngle=Math.PI*.5-.001}
+ else if(mode==='side'){camera.position.set(0,span*.28,span*1.25);controls.maxPolarAngle=Math.PI*.49}
+ else{camera.position.set(65,55,75);controls.maxPolarAngle=Math.PI*.49}
+ controls.target.set(0,0,0);controls.update();
 }
 document.querySelectorAll('[data-build-view]').forEach(b=>b.addEventListener('click',()=>setBuildView(b.dataset.buildView)));
 scene.add(new THREE.HemisphereLight(0xeaf3df,0x59614d,2));const sun=new THREE.DirectionalLight(0xfff0d8,2.4);sun.position.set(-45,70,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);
@@ -524,10 +562,10 @@ for(let i=0;i<Math.floor(mapSize*.19);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)
 for(let i=0;i<Math.floor(mapSize*.12);i++){let x=(rng()-.5)*mapSize,z=(rng()-.5)*mapSize;if(Math.abs(x)<mapSize*.22&&Math.abs(z)<mapSize*.24)continue;addTree(x,z,.65+rng()*.65)}
 makeWater();waterReady=false;controls.target.set(0,0,0);camera.position.set(mapSize*.34,mapSize*.3,mapSize*.4);controls.update();document.querySelector('#mapinfo').textContent=(mapSize===90?'Klein':mapSize===140?'Mittel':mapSize===210?'Groß':mapSize===280?'Sehr groß':'Riesig')+' · '+({flat:'Flach',medium:'Mittel',midHilly:'Mittelhügelig',mountainous:'Bergig'}[terrainProfile]||'Mittel')+' · Seed '+currentSeed;document.querySelector('#bottomSeed').textContent=currentSeed;seedRiverWater();waterReady=true;updateUI();toast('Neue Karte mit Seed '+currentSeed+' erstellt')}
 
-document.querySelectorAll('#topNav [data-screen]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-'+b.dataset.screen).classList.add('visible');if(b.dataset.screen==='build'||b.dataset.screen==='map')document.querySelector('#legacyControls').classList.add('visible');else document.querySelector('#legacyControls').classList.remove('visible');if(b.dataset.screen!=='build')document.body.classList.remove('build-editor-active','blueprint-view')});
+document.querySelectorAll('#topNav [data-screen]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-'+b.dataset.screen).classList.add('visible');if(b.dataset.screen==='build'||b.dataset.screen==='map')document.querySelector('#legacyControls').classList.add('visible');else document.querySelector('#legacyControls').classList.remove('visible');if(b.dataset.screen!=='build'){leaveIsolatedEditor();document.body.classList.remove('build-editor-active','blueprint-view')}});
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>document.querySelector('#topNav [data-screen="'+b.dataset.goto+'"]').click());
-document.querySelector('#topNav [data-screen="build"]').onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x.dataset.screen==='build'));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-build').classList.add('visible');document.querySelector('#legacyControls').classList.add('visible');document.body.classList.add('build-editor-active');setBuildView('side')};
-document.querySelector('#topNav [data-screen="map"]').onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x.dataset.screen==='map'));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-map').classList.add('visible');document.querySelector('#legacyControls').classList.add('visible');document.body.classList.remove('build-editor-active','blueprint-view')};
+document.querySelector('#topNav [data-screen="build"]').onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x.dataset.screen==='build'));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-build').classList.add('visible');document.querySelector('#legacyControls').classList.add('visible');document.body.classList.add('build-editor-active');enterIsolatedEditor();setBuildView('top')};
+document.querySelector('#topNav [data-screen="map"]').onclick=()=>{document.querySelectorAll('#topNav [data-screen]').forEach(x=>x.classList.toggle('active',x.dataset.screen==='map'));document.querySelectorAll('.uiScreen').forEach(x=>x.classList.remove('visible'));document.querySelector('#screen-map').classList.add('visible');document.querySelector('#legacyControls').classList.add('visible');leaveIsolatedEditor();document.body.classList.remove('build-editor-active','blueprint-view')};
 document.querySelectorAll('[data-build-action]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.buildAction;const target={select:'#select',delete:'#delete',duplicate:'#duplicate',rotate:'#rotateSelected',focus:'#focusObject',home:'#cameraHome',save:'#saveLocal',load:'#loadLocal'}[a];if(target)document.querySelector(target).click()}));
 document.querySelector('#wallDraw').addEventListener('click',()=>{wallDrawMode=!wallDrawMode;wallFirstPoint=null;roomDrawMode=false;roomFirstCorner=null;document.querySelector('#roomDraw').classList.remove('active');document.querySelector('#wallDraw').classList.toggle('active',wallDrawMode);document.querySelector('#roomDrawStatus').textContent=wallDrawMode?'Wandmodus AKTIV · zwei Punkte antippen':'Zeichenmodus: AUS';toast(wallDrawMode?'Wandzeichnen aktiv':'Wandzeichnen beendet')});
 document.querySelector('#roomDraw').addEventListener('click',()=>{roomDrawMode=!roomDrawMode;roomFirstCorner=null;tool='select';document.querySelector('#roomDraw').classList.toggle('active',roomDrawMode);document.querySelector('#roomDrawStatus').textContent=roomDrawMode?'Zeichenmodus AKTIV · zwei gegenüberliegende Ecken antippen':'Zeichenmodus: AUS';toast(roomDrawMode?'Raumzeichnen aktiv':'Raumzeichnen beendet')});
@@ -594,6 +632,7 @@ canvas.addEventListener('pointermove',e=>{
  if(pointerStart&&Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>9)clearTimeout(holdTimer);
 });
 canvas.addEventListener('pointerup',e=>{
+ if(isolatedBuildMode){clearTimeout(holdTimer);pointerStart=null;editorTap(e);return}
  if(sculpting){sculpting=false;controls.enabled=true;try{canvas.releasePointerCapture(e.pointerId)}catch(_){}updateDamWater();return}
  clearTimeout(holdTimer);
  if(dragObj&&holdTriggered){dragObj=null;holdTriggered=false;controls.enabled=true;updateUI();return}
